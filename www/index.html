@@ -583,7 +583,7 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
             <button class="btn sm" id="cfgReset" type="button" title="Вернуть все настройки по умолчанию">Сбросить всё</button>
           </div>
           <input type="file" id="cfgFile" accept=".json,.js,application/json,text/javascript" hidden>
-          <div class="verrow"><div class="note" id="verLine">Версия V1.32 · 27.10.2026</div><button type="button" class="btn sm secret" id="secretBtn" hidden></button></div>
+          <div class="verrow"><div class="note" id="verLine">Версия V1.33 · 14.12.2026</div><button type="button" class="btn sm secret" id="secretBtn" hidden></button></div>
           <div class="links">
             <a class="lk gh" href="https://github.com/Carn1son/BoardV/releases/latest" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span><b>GitHub</b><small>Последние версии BoardV</small></span><i aria-hidden="true">↗</i></a>
             <a class="lk tg" href="https://t.me/carnison" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#2aabee"/><path fill="#fff" d="M5.4 11.8l11.2-4.3c.5-.2 1 .1.8.9l-1.9 9c-.1.6-.5.8-1 .5l-2.9-2.1-1.4 1.3c-.2.2-.3.3-.6.3l.2-3 5.4-4.9c.2-.2 0-.3-.3-.1l-6.7 4.2-2.9-.9c-.6-.2-.6-.6.1-.9z"/></svg><span><b>@carnison</b><small>Telegram — вопросы и идеи</small></span><i aria-hidden="true">↗</i></a>
@@ -2044,6 +2044,7 @@ var I18N = (function () {
     'Вид подложки': 'Board look', 'Отображение компонентов': 'Parts display', 'Обводка компонентов на нижней стороне': 'Bottom-side part outline', 'Толщина обводки': 'Outline width',
     'Заливка корпуса компонента': 'Part body fill', 'Обозначения компонентов': 'Designators', 'Отображение выбранных компонентов': 'Selected parts display',
     'Цвета контактов': 'Pad colours', 'Отображение цепей': 'Nets display', 'Цвет затемненных областей': 'Dimmed areas colour', 'Настройки управления': 'Controls',
+    'Количество в BOM по сторонам платы': 'Show BOM quantities by board side',
     'Экономия батареи (рекомендуется)': 'Battery saver (recommended)', 'Обводить остальные компоненты': 'Outline the other parts', 'Яркость обводки остальных': 'Brightness of the other outlines', 'Отключить все эффекты (свечение, анимации, градиент)': 'Turn off all effects (glow, animation, gradient)',
     'Горячие клавиши': 'Hotkeys', 'Клавиши работают в любой раскладке. Нажмите «+», затем нужную клавишу (можно с Ctrl, Alt, Shift). Esc — отмена.': 'Keys work in any keyboard layout. Press «+», then the key (Ctrl, Alt, Shift allowed). Esc cancels.',
     'Нажмите клавишу…': 'Press a key…', 'Клавиши по умолчанию': 'Default keys', 'Убрать': 'Remove', 'снято с': 'removed from',
@@ -2484,8 +2485,8 @@ var BVDM=(()=>{var tt=Object.defineProperty;var Gt=Object.getOwnPropertyDescript
     haloStyle: 'solid', haloAlpha: 1, haloW: 1,
     netDim: true, netPulse: false, netSpeed: 1, netGlow: 0, netRipple: false,
     selGlow: 1, selBreath: false, selDash: false, selDashSpeed: 0.2, selDim: true, selOthers: true, selOthersA: 0.3,
-    autoFit: false, wheelInvert: false, zoomSpeed: 1, enable3d: true, step3d: true, pickPref: 3, eco: true, noFx: false };
-  var CONTROL_FX = ['autoFit', 'wheelInvert', 'zoomSpeed', 'enable3d', 'step3d', 'pickPref', 'eco', 'noFx']; // themes do not touch these
+    bomBySide: false, autoFit: false, wheelInvert: false, zoomSpeed: 1, enable3d: true, step3d: true, pickPref: 3, eco: true, noFx: false };
+  var CONTROL_FX = ['bomBySide', 'autoFit', 'wheelInvert', 'zoomSpeed', 'enable3d', 'step3d', 'pickPref', 'eco', 'noFx']; // themes do not touch these
   function G_(c) { return Object.assign({}, GRAND, c || {}); }
   var PRESETS = {
     'По умолчанию': { colors: {}, fx: {} },
@@ -2513,10 +2514,10 @@ var BVDM=(()=>{var tt=Object.defineProperty;var Gt=Object.getOwnPropertyDescript
     ['Цвета контактов', [['color', 'pin', 'Сигнальные'], ['color', 'pwr', 'Питание'], ['color', 'gnd', 'Земля'], ['color', 'nc', 'Не подключённые (обводка)']]],
     ['Отображение цепей', [['color', 'sel', 'Цвет цепи'], ['check', 'netDim', 'Затемнять остальное'], ['color', 'dim', 'Цвет затемненных областей'], ['range', 'netGlow', 'Свечение цепи', 0, 40, 1]]],
     ['Настройки управления', [['range', 'zoomSpeed', 'Скорость масштаба колесом', 0.3, 3, 0.1], ['check', 'wheelInvert', 'Обратное направление колеса'],
-      ['check', 'autoFit', 'Вписывать плату при изменении размеров панелей'], ['range', 'pickPref', 'Нажатие на площадку: цепь ⟷ компонент', 0, 3, 1], ['check', 'enable3d', '3D-просмотр платы'], ['check', 'step3d', '3D-модели компонентов (STEP)'], ['check', 'eco', 'Экономия батареи (рекомендуется)'], ['check', 'noFx', 'Отключить все эффекты (свечение, анимации, градиент)']]]
+      ['check', 'autoFit', 'Вписывать плату при изменении размеров панелей'], ['range', 'pickPref', 'Нажатие на площадку: цепь ⟷ компонент', 0, 3, 1], ['check', 'bomBySide', 'Количество в BOM по сторонам платы'], ['check', 'enable3d', '3D-просмотр платы'], ['check', 'step3d', '3D-модели компонентов (STEP)'], ['check', 'eco', 'Экономия батареи (рекомендуется)'], ['check', 'noFx', 'Отключить все эффекты (свечение, анимации, градиент)']]]
   ];
   /* where a sub-group starts inside a settings group: a thin line before it, its first setting in bold when it has company */
-  var SUBHEAD = { selOthers: 1, noFx: 1, board: 1, edge: 1, farAlpha: 1, outline: 1, partfill: 1, refc: 1, haloStyle: 1, showValues: 1, selDim: 1, selhere: 1, sel: 1, netDim: 1, netGlow: 1, zoomSpeed: 1, autoFit: 1, pickPref: 1, enable3d: 1, eco: 1 };
+  var SUBHEAD = { selOthers: 1, noFx: 1, board: 1, edge: 1, farAlpha: 1, outline: 1, partfill: 1, refc: 1, haloStyle: 1, showValues: 1, selDim: 1, selhere: 1, sel: 1, netDim: 1, netGlow: 1, zoomSpeed: 1, autoFit: 1, pickPref: 1, bomBySide: 1, enable3d: 1, eco: 1 };
   var NETS_SECTION = 'Отображение цепей', CTRL_SECTION = 'Настройки управления';
   /* ---------- hotkeys: stored as physical key codes, so they work in any keyboard layout ---------- */
   var ACTIONS = [['search', 'Поиск'], ['flip', 'Перевернуть плату (верх ↔ низ)'], ['top', 'Сторона: верх'], ['bottom', 'Сторона: низ'], ['both', 'Сторона: обе'], ['cycle', 'Следующий слой (верх → низ → обе)'],
@@ -2563,7 +2564,9 @@ var BVDM=(()=>{var tt=Object.defineProperty;var Gt=Object.getOwnPropertyDescript
     var root = document.documentElement.style;
     Object.keys(CFG.colors).forEach(function (k) { root.setProperty('--' + k, CFG.colors[k]); });
     root.setProperty('--canvas', CFG.colors[bgKey()]);
-    FX = CFG.fx; ruleCache = null; readColors(); if (typeof req === 'function') req();
+    FX = CFG.fx;
+    if (M && bomIndex && renderedBySide !== FX.bomBySide) renderList();
+    ruleCache = null; readColors(); if (typeof req === 'function') req();
     if (typeof vswSync === 'function') { if (!FX.enable3d) close3d(); else { vswSync(); if (V3) { if (V3.models !== (FX.step3d !== false)) { V3.close(); V3 = null; open3d(); } else V3.setBg(C.canvas); } } } // the 3D view follows the theme at once // 3D can be switched off completely
     if (save) { CFG.savedAt = new Date().toISOString(); try { localStorage.setItem('bvr-config', JSON.stringify(CFG)); } catch (e) {} }
   }
@@ -3217,25 +3220,26 @@ var BVDM=(()=>{var tt=Object.defineProperty;var Gt=Object.getOwnPropertyDescript
       { name: 'xl/styles.xml', text: styleXml }
     ]);
   }
+  function bomQuantities(g) { return FX.bomBySide ? [g.top, g.bot] : [g.parts.length]; }
   function exportBom() { // what was scanned, next to what the board wants
     if (!bomIndex) return;
-    var head = ['Фактическое наименование', 'Номинал / комментарий', 'Корпус', 'Количество', 'Обозначения', 'Описание', 'Примечание'].map(I18N.tr);
+    var head = ['Фактическое наименование', 'Номинал / комментарий', 'Корпус'].concat(FX.bomBySide ? ['Верх', 'Низ'] : ['Количество'], ['Обозначения', 'Описание', 'Примечание']).map(I18N.tr);
     var list = bomIndex.slice().sort(function (a, b) { var ra = PART_OK[a.key] ? (PART_OK[a.key].ok ? 2 : 1) : 0, rb = PART_OK[b.key] ? (PART_OK[b.key].ok ? 2 : 1) : 0; return rb - ra; });
     var rows = [], st = [];
     list.forEach(function (g) {
       var mk = PART_OK[g.key];
-      rows.push([mk ? mk.pns.join(', ') : '', g.value, g.footprint, g.parts.length, g.parts.map(function (p) { return p.ref; }).join(', '), g.desc, mk ? (mk.ok ? '' : I18N.tr('Подходит частично: ' + mk.warn)) : '']);
+      rows.push([mk ? mk.pns.join(', ') : '', g.value, g.footprint].concat(bomQuantities(g), [g.parts.map(function (p) { return p.ref; }).join(', '), g.desc, mk ? (mk.ok ? '' : I18N.tr('Подходит частично: ' + mk.warn)) : '']));
       st.push(mk ? (mk.ok ? 2 : 3) : 0);
     });
-    var data = xlsx(head, rows, st, [30, 22, 18, 11, 40, 40, 30]);
+    var data = xlsx(head, rows, st, [30, 22, 18].concat(FX.bomBySide ? [11, 11] : [11], [40, 40, 30]));
     var base = String((src.files && src.files[0]) || 'board').replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|]+/g, '_');
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = base + ' — BOM.xlsx';
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
     flash('BOM выгружен: ' + a.download);
   }
   function bomCsv() {
-    var sc = Object.keys(PART_OK).length > 0, rows = [['Comment', 'Footprint', 'Quantity', 'Designator', 'Description'].concat(sc ? ['Scanned'] : [])];
-    bomIndex.forEach(function (g) { rows.push([g.value, g.footprint, String(g.parts.length), g.parts.map(function (p) { return p.ref; }).join(', '), g.desc].concat(sc ? [PART_OK[g.key] ? PART_OK[g.key].pns.join(', ') : ''] : [])); });
+    var sc = Object.keys(PART_OK).length > 0, rows = [['Comment', 'Footprint'].concat(FX.bomBySide ? ['Top', 'Bottom'] : ['Quantity'], ['Designator', 'Description'], sc ? ['Scanned'] : [])];
+    bomIndex.forEach(function (g) { rows.push([g.value, g.footprint].concat(bomQuantities(g), [g.parts.map(function (p) { return p.ref; }).join(', '), g.desc], sc ? [PART_OK[g.key] ? PART_OK[g.key].pns.join(', ') : ''] : [])); });
     return rows.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\r\n');
   }
   function buildNetIndex() { buildBom(); buildNetIndex2(); }
@@ -3253,7 +3257,7 @@ var BVDM=(()=>{var tt=Object.defineProperty;var Gt=Object.getOwnPropertyDescript
       var total = gs.reduce(function (a, g) { return a + g.parts.length; }, 0);
       out.push('<div class="listbar"><span>' + gs.length + ' позиций · ' + total + ' шт.</span></div>');
       gs.forEach(function (g) {
-        out.push('<div class="row bom' + (g.key === S.group ? ' on' : '') + '" role="option" tabindex="0" data-group="' + esc(g.key) + '"><div class="v">' + esc(g.value || '— без номинала') + '<small>' + esc(g.footprint || 'корпус не указан') + '</small></div><div class="qty">' + g.parts.length + '</div><div class="refs">' + esc(g.parts.map(function (p) { return p.ref; }).join(', ')) + '</div></div>');
+        out.push('<div class="row bom' + (g.key === S.group ? ' on' : '') + '" role="option" tabindex="0" data-group="' + esc(g.key) + '"><div class="v">' + esc(g.value || '— без номинала') + '<small>' + esc(g.footprint || 'корпус не указан') + '</small></div><div class="qty">' + (FX.bomBySide ? 'Верх ' + g.top + '<br>Низ ' + g.bot : g.parts.length) + '</div><div class="refs">' + esc(g.parts.map(function (p) { return p.ref; }).join(', ')) + '</div></div>');
       });
       if (!gs.length) out.push('<div class="more">Ничего не найдено' + (q ? ' по «' + esc(q) + '»' : '') + '.</div>');
       if (!M.parts.some(function (p) { return p.value; })) out.push('<div class="more">Номиналов нет, позиции сгруппированы только по корпусу.</div>');
@@ -3306,16 +3310,25 @@ var BVDM=(()=>{var tt=Object.defineProperty;var Gt=Object.getOwnPropertyDescript
 
   /* ---------- BOM panel ---------- */
   var BS = { key: 'ref', dir: 1 };
-  var BOM_COLS = [['value', 'Номинал', 'c-v'], ['fp', 'Корпус', 'c-f'], ['qty', 'Шт', 'c-q'], ['ref', 'Обозначения', 'c-r']];
+  var renderedBySide, BOM_COLS = [['value', 'Номинал', 'c-v'], ['fp', 'Корпус', 'c-f'], ['qty', 'Шт', 'c-q'], ['ref', 'Обозначения', 'c-r']];
   function renderBom() {
     var box = $('bomList'); if (!M || !bomIndex) { box.innerHTML = ''; return; }
     var q = $('bq').value.trim().toUpperCase();
     var gs = bomIndex.filter(function (g) { return bomMatch(g, q); });
-    var anyGot = Object.keys(PART_OK).length > 0, rank = function (g) { var c = PART_OK[g.key]; return c ? (c.ok ? 2 : 1) : 0; }, cols = anyGot ? [['got', '✓', 'c-k']].concat(BOM_COLS) : BOM_COLS;
+    renderedBySide = FX.bomBySide;
+    var cols = BOM_COLS.slice();
+    if (FX.bomBySide) {
+      cols.splice(2, 1, ['top', 'Верх', 'c-q'], ['bot', 'Низ', 'c-q']);
+      if (BS.key === 'qty') BS.key = 'top';
+    } else if (BS.key === 'top' || BS.key === 'bot') BS.key = 'qty';
+    var anyGot = Object.keys(PART_OK).length > 0, rank = function (g) { var c = PART_OK[g.key]; return c ? (c.ok ? 2 : 1) : 0; };
+    if (anyGot) cols.unshift(['got', '✓', 'c-k']);
     if (BS.key === 'got' && !anyGot) BS = { key: 'ref', dir: 1 };
     var order = {}; gs.forEach(function (g, i) { order[g.key] = i; });
     var cmp = { ref: function (a, b) { return 0; }, got: function (a, b) { return rank(b) - rank(a); }, value: function (a, b) { return (!a.value - !b.value) || natCmp(a.value, b.value); },
                 fp: function (a, b) { return natCmp(a.footprint, b.footprint) || natCmp(a.value, b.value); },
+                top: function (a, b) { return a.top - b.top; },
+                bot: function (a, b) { return a.bot - b.bot; },
                 qty: function (a, b) { return a.parts.length - b.parts.length; } }[BS.key];
     if (BS.key !== 'ref') gs = gs.slice().sort(function (a, b) { return cmp(a, b) * BS.dir || order[a.key] - order[b.key]; }); // ties keep the board order
     else if (BS.dir < 0) gs = gs.slice().reverse();
@@ -3327,7 +3340,7 @@ var BVDM=(()=>{var tt=Object.defineProperty;var Gt=Object.getOwnPropertyDescript
     gs.forEach(function (g) {
       var mk = PART_OK[g.key], got = !!mk, cls = (g.key === S.group ? 'on' : '') + (got ? ' got' : '');
       h += '<tr tabindex="0" data-group="' + esc(g.key) + '"' + (cls.trim() ? ' class="' + cls.trim() + '"' : '') + '>' + (anyGot ? '<td class="c-k">' + (got ? '<span class="chk' + (mk.ok ? '' : ' part') + '" title="' + (mk.ok ? 'Отсканирован' : 'Подходит частично: ' + esc(mk.warn)) + '">✓</span>' : '') + '</td>' : '') + '<td class="c-v">' + esc(g.value || '—') + (got && mk.pns.length ? '<span class="spn" title="Отсканировано">' + esc(mk.pns.join(', ')) + '</span>' : '') + (got && !mk.ok && mk.warn ? '<span class="spn warn">' + esc(mk.warn) + '</span>' : '') + '</td><td class="c-f">' + esc(g.footprint || '—') +
-           (g.desc ? '<div class="note">' + esc(g.desc) + '</div>' : '') + '</td><td class="c-q">' + g.parts.length + '</td><td class="c-r">' +
+           (g.desc ? '<div class="note">' + esc(g.desc) + '</div>' : '') + '</td><td class="c-q">' + bomQuantities(g).join('</td><td class="c-q">') + '</td><td class="c-r">' +
            g.parts.map(function (p) { return p.bottom ? '<span class="b">' + esc(p.ref) + '</span>' : esc(p.ref); }).join(', ') + '</td></tr>';
     });
     h += '</tbody></table>';
@@ -3337,7 +3350,7 @@ var BVDM=(()=>{var tt=Object.defineProperty;var Gt=Object.getOwnPropertyDescript
   }
   $('bomList').addEventListener('click', function (e) {
     var sb = e.target.closest('button[data-sort]');
-    if (sb) { var k = sb.dataset.sort; if (BS.key === k) BS.dir = -BS.dir; else { BS.key = k; BS.dir = k === 'qty' ? -1 : 1; } renderBom(); return; } // ✓: found first, again: not found first
+    if (sb) { var k = sb.dataset.sort; if (BS.key === k) BS.dir = -BS.dir; else { BS.key = k; BS.dir = /^(qty|top|bot)$/.test(k) ? -1 : 1; } renderBom(); return; } // ✓: found first, again: not found first
     if (Date.now() - ctxEat < 700) return; // the long press opened the menu; this is not a pick
     var tr = e.target.closest('tr[data-group]'); if (tr) { pickedOnPhone(); selectGroup(tr.dataset.group); }
   });
@@ -3533,7 +3546,7 @@ var BVDM=(()=>{var tt=Object.defineProperty;var Gt=Object.getOwnPropertyDescript
     else if (t.dataset.ruleP != null) { CFG.nets[+t.dataset.ruleP].p = t.value; CFG.nets = CFG.nets.filter(function (r) { return true; }); }
     else if (t.dataset.ruleC != null) CFG.nets[+t.dataset.ruleC].c = t.value;
     else return;
-    changed(null, !!t.dataset.color && BG_KEYS.indexOf(t.dataset.color) >= 0); // the background is not part of a theme
+    changed(null, t.dataset.fxb === 'bomBySide' || !!t.dataset.color && BG_KEYS.indexOf(t.dataset.color) >= 0); // the background is not part of a theme
   });
   $('setBody').addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b) return;

@@ -50,7 +50,7 @@ var BV = (function () {
     return o;
   }
   function parseAscii(text) {
-    var nets = [], comps = [], pads = [], texts = [], board = null, edgeArcs = [], edgeSegs = [];
+    var regions = [], nets = [], comps = [], pads = [], texts = [], board = null, edgeArcs = [], edgeSegs = [];
     var lines = text.split(/\r?\n/);
     for (var i = 0; i < lines.length; i++) {
       var L = lines[i];
@@ -60,7 +60,8 @@ var BV = (function () {
       else if (t === 'component') comps.push(r);
       else if (t === 'pad') pads.push(r);
       else if (t === 'board' && !board && 'VX0' in r) board = r;
-      else if (t === 'text' && /true/i.test(r.COMMENT || '') && r.COMPONENT != null) texts.push(r);
+      else if (t === 'region' && /^(true|1)$/i.test(r.ISBOARDCUTOUT) && +(r.KIND || 0) === 0) regions.push(asciiOutline(r));
+      else if (t === 'text' && (/^(true|1)$/i.test(r.COMMENT) || /^(true|1)$/i.test(r.DESIGNATOR)) && r.COMPONENT != null) texts.push(r);
       else if ((t === 'arc' || t === 'track') && /^(MECHANICAL\d+|KEEPOUT)$/i.test(r.LAYER || '') && r.COMPONENT == null) {
         if (t === 'arc') edgeArcs.push([r.LAYER.toUpperCase(), toMil(r['LOCATION.X'], 'mil'), toMil(r['LOCATION.Y'], 'mil'), toMil(r.RADIUS, 'mil'), num(r.STARTANGLE), num(r.ENDANGLE)]);
         else edgeSegs.push([r.LAYER.toUpperCase(), toMil(r.X1, 'mil'), toMil(r.Y1, 'mil'), toMil(r.X2, 'mil'), toMil(r.Y2, 'mil')]);
@@ -68,12 +69,16 @@ var BV = (function () {
     }
     texts.forEach(function (tr) {
       var ci = parseInt(tr.COMPONENT, 10), v = (tr.TEXT || '').trim();
-      if (ci >= 0 && ci < comps.length && v && v.charAt(0) !== '=') comps[ci]._value = v;
+      if (ci >= 0 && ci < comps.length && v && v.charAt(0) !== '=') {
+        if (/^(true|1)$/i.test(tr.DESIGNATOR)) comps[ci]._label = v;
+        else comps[ci]._value = v;
+      }
     });
     var parts = {}, order = [];
+    var reader = typeof PCBDOC !== 'undefined' ? PCBDOC : require('./pcbdoc.js');
     for (var c = 0; c < comps.length; c++) {
       var cr = comps[c];
-      var ref = cleanRef(cr.SOURCEDESIGNATOR || cr.DESIGNATOR || cr.NAME || '');
+      var ref = cleanRef(reader.placedRef(cr, cr._label) || cr.NAME || '');
       var bottom = /bottom/i.test(cr.LAYER || '');
       comps[c]._ref = ref; comps[c]._bottom = bottom;
     }
@@ -121,14 +126,16 @@ var BV = (function () {
     });
     var outline = board ? asciiOutline(board) : null;
     var plist = order.map(function (k) { return parts[k]; });
-    return { parts: plist, outline: outline, holes: holes, cutouts: findCutouts(outline, edgeArcs, edgeSegs, plist, holes),
+    var paths = regions.filter(Boolean);
+    return { parts: plist, outline: outline, holes: holes, cutPaths: paths, cutouts: findCutouts(outline, edgeArcs, edgeSegs, plist, holes, paths),
              info: comps.length + ' компонентов, ' + pads.length + ' падов, ' + nets.length + ' цепей' };
   }
   /* holes cut out of the board that the board shape itself does not carry: whole circles drawn on the layer that holds
      the board edge (the mechanical layer whose lines run along the outline), lying fully inside the board and not
      centred on a component (lens / body circles on the same layer). arcs: [layer, cx, cy, r, sa, ea]; segs: [layer, x1, y1, x2, y2] */
-  function findCutouts(outline, arcs, segs, parts, holes) {
-    if (!outline || outline.length < 4 || !arcs.length) return [];
+  function inOutline(outline, x, y) { var c = false; for (var i = 0, j = outline.length - 1; i < outline.length; j = i++) { var a = outline[i], b = outline[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+  function findCutouts(outline, arcs, segs, parts, holes, paths) {
+    if (!outline || outline.length < 4 || (!arcs.length && !segs.length)) return [];
     function dEdge(x, y) {
       var m = Infinity;
       for (var i = 0; i + 1 < outline.length; i++) {
@@ -137,19 +144,42 @@ var BV = (function () {
       }
       return m;
     }
-    function inside(x, y) { var c = false; for (var i = 0, j = outline.length - 1; i < outline.length; j = i++) { var a = outline[i], b = outline[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+
     var score = {};
     arcs.forEach(function (a) { [a[4], a[5]].forEach(function (ang) { var t = ang * Math.PI / 180; if (dEdge(a[1] + a[3] * Math.cos(t), a[2] + a[3] * Math.sin(t)) < 3) score[a[0]] = (score[a[0]] || 0) + 1; }); });
     segs.forEach(function (s) { if (dEdge(s[1], s[2]) < 3 && dEdge(s[3], s[4]) < 3) score[s[0]] = (score[s[0]] || 0) + 2; });
     var layer = null, best = 3; Object.keys(score).forEach(function (l) { if (score[l] > best) { best = score[l]; layer = l; } });
     if (layer == null) return [];
+    // Infer closed interior routes only on the layer matching the perimeter.
+    // Explicit board regions take precedence over their mechanical copies.
+    if (paths.length) return [];
+    var routes = segs.filter(function (s) { return String(s[0]) === layer; })
+      .map(function (s) { return [[s[1], s[2]], [s[3], s[4]]]; });
+    arcs.forEach(function (a) {
+      if (String(a[0]) !== layer || !(a[3] > 0)) return;
+      var sweep = ((a[5] - a[4]) % 360 + 360) % 360;
+      if (!(sweep >= 0.01 && sweep <= 359.99)) return;
+      var pts = [], n = Math.ceil(sweep / 2);
+      for (var i = 0; i <= n; i++) {
+        var angle = (a[4] + sweep * i / n) * Math.PI / 180;
+        pts.push([a[1] + a[3] * Math.cos(angle), a[2] + a[3] * Math.sin(angle)]);
+      }
+      routes.push(pts);
+    });
+    chain(routes).forEach(function (line) {
+      var a = line[0], b = line[line.length - 1];
+      if (line.length < 4 || Math.hypot(a[0] - b[0], a[1] - b[1]) >= 1) return;
+      if (!line.every(function (q) { return inOutline(outline, q[0], q[1]) && dEdge(q[0], q[1]) > 1; })) return;
+      line[line.length - 1] = a;
+      paths.push(line);
+    });
     // circles around a component (lens, holder, body marks) are not holes: anything within 7.5 mm of a component's pins is left alone
     var boxes = parts.map(function (p) { var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; p.pins.forEach(function (q) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); return [x0 - 300, y0 - 300, x1 + 300, y1 + 300]; });
     var drilled = (holes || []).concat([].concat.apply([], parts.map(function (p) { return p.pins.filter(function (q) { return q.hole > 0; }).map(function (q) { return [q.x, q.y, q.hole]; }); })));
     return arcs.filter(function (a) {
       var sw = ((a[5] - a[4]) % 360 + 360) % 360;
       if (String(a[0]) !== String(layer) || !(sw < 0.01 || sw > 359.99) || a[3] < 39) return false; // whole circles of 1 mm and more
-      if (!inside(a[1], a[2]) || dEdge(a[1], a[2]) < a[3] + 2) return false;
+      if (!inOutline(outline, a[1], a[2]) || dEdge(a[1], a[2]) < a[3] + 2) return false;
       if (drilled.some(function (h) { return Math.hypot(h[0] - a[1], h[1] - a[2]) < a[3]; })) return false; // just the drawing of a hole that is already drilled
       return !boxes.some(function (b) { return a[1] >= b[0] && a[1] <= b[2] && a[2] >= b[1] && a[2] <= b[3]; });
     }).map(function (a) { return [a[1], a[2], a[3]]; });
@@ -161,7 +191,10 @@ var BV = (function () {
                cx: toMil(b['CX' + i], 'mil'), cy: toMil(b['CY' + i], 'mil'), r: toMil(b['R' + i], 'mil'),
                sa: num(b['SA' + i]), ea: num(b['EA' + i]) });
     }
-    if (v.length < 3) return null;
+    return vertexLoop(v);
+  }
+  function vertexLoop(v) {
+    if (!v.length) return null;
     // as in KiCad's importer: a round vertex is an arc from SA to EA (counter-clockwise) around (CX, CY),
     // walked from whichever end lies at the vertex point; a point every 1.5° keeps round boards round
     var pts = [];
@@ -174,7 +207,9 @@ var BV = (function () {
         for (var s = 0; s <= ns; s++) { var t = fwd ? s / ns : 1 - s / ns, ang = sa + sw * t; pts.push([a.cx + a.r * Math.cos(ang), a.cy + a.r * Math.sin(ang)]); }
       } else pts.push([a.x, a.y]);
     }
-    pts.push(pts[0]);
+    pts = pts.filter(function (q, i) { return !i || Math.hypot(q[0] - pts[i-1][0], q[1] - pts[i-1][1]) > 1e-6; });
+    if (pts.length < 3 || pts.some(function (q) { return !isFinite(q[0]) || !isFinite(q[1]); })) return null;
+    if (Math.hypot(pts[0][0] - pts[pts.length-1][0], pts[0][1] - pts[pts.length-1][1]) > 1e-6) pts.push(pts[0]);
     return pts;
   }
 
@@ -313,7 +348,13 @@ var BV = (function () {
     var lines = chain(segs.filter(function (s) { return s.length > 1; }));
     if (!lines.length) throw new Error('В Gerber не найдено линий контура');
     lines.sort(function (a, b) { return bboxArea(b) - bboxArea(a); });
-    return { outline: closeLoop(lines[0]), info: segs.length + ' отрезков, контур ' + lines[0].length + ' точек' };
+    var perimeter = closeLoop(lines[0]);
+    var inner = lines.slice(1).filter(function (line) {
+      var a = line[0], b = line[line.length - 1];
+      return line.length >= 4 && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1 &&
+        line.every(function (q) { return inOutline(perimeter, q[0], q[1]); });
+    });
+    return { outline: perimeter, cutPaths: inner.map(function (line) { return closeLoop(line); }), info: segs.length + ' отрезков, контур ' + lines[0].length + ' точек' };
   }
   function bboxArea(p) {
     var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -400,10 +441,14 @@ var BV = (function () {
     });
     outline = outline.map(function (q) { return [q[0] + dx, q[1] + dy]; });
     var holes = (src.pins && src.pins.holes || []).map(function (h) { return [h[0] + dx, h[1] + dy, h[2]]; }); // 3D: drilled holes move too
-    var cutouts = (src.pins && src.pins.cutouts || []).map(function (h) { return [h[0] + dx, h[1] + dy, h[2]]; });
+    var routed = src.outline && src.outline.cutPaths;
+    var cutPaths = (routed && routed.length ? routed : (src.pins && src.pins.cutPaths || [])).map(function (path) {
+      return path.map(function (q) { return [q[0] + dx, q[1] + dy]; });
+    });
+    var cutouts = (routed && routed.length ? [] : (src.pins && src.pins.cutouts || [])).map(function (h) { return [h[0] + dx, h[1] + dy, h[2]]; });
     var nets = {};
     parts.forEach(function (p) { p.pins.forEach(function (q) { nets[q.net] = 1; }); });
-    return { parts: parts, outline: outline, warnings: warnings, holes: holes, cutouts: cutouts, w: x1 - x0 + 20, h: y1 - y0 + 20,
+    return { parts: parts, outline: outline, warnings: warnings, holes: holes, cutPaths: cutPaths, cutouts: cutouts, w: x1 - x0 + 20, h: y1 - y0 + 20,
              nPins: parts.reduce(function (s, p) { return s + p.pins.length; }, 0),
              nNets: Object.keys(nets).filter(function (n) { return n !== 'UNCONNECTED'; }).length };
   }
@@ -548,12 +593,12 @@ var BV = (function () {
                pins: p.pins.map(function (q) { var o = { x: q[0], y: q[1], name: String(q[2]), net: q[3] || 'UNCONNECTED', r: q[4] == null ? NaN : q[4] };
                  if (q[5]) { o.w = q[5][0]; o.h = q[5][1]; o.rot = q[5][2] || 0; o.sh = q[5][3]; o.cr = q[5][4] || 0; } return o; }) };
     });
-    var m = finalize(parts, d.outline); m.title = d.name || ''; return m;
+    var m = finalize(parts, d.outline); m.cutPaths = d.cutPaths || []; m.cutouts = d.cutouts || []; m.title = d.name || ''; return m;
   }
   function writeJson(b, name) {
     function r1(v) { return Math.round(v * 10) / 10; }
     return JSON.stringify({
-      format: 'altium-boardview/1', name: name || '', units: 'mil',
+      format: 'altium-boardview/1', name: name || '', units: 'mil', cutPaths: b.cutPaths, cutouts: b.cutouts,
       outline: b.outline.map(function (q) { return [r1(q[0]), r1(q[1])]; }),
       parts: b.parts.map(function (p) {
         return { ref: p.ref, side: p.bottom ? 'B' : 'T', smd: !!p.smd, free: p.free ? 1 : undefined, rot: p.rot || undefined, value: p.value || '', footprint: p.footprint || '', desc: p.desc || '',
@@ -595,7 +640,8 @@ var BV = (function () {
     var P = typeof PCBDOC !== 'undefined' ? PCBDOC : require('./pcbdoc.js');
     var r = P.parse(u8);
     var ol = r.board ? asciiOutline(r.board) : null;
-    return { parts: r.parts, outline: ol, info: r.info, holes: r.holes, cutouts: findCutouts(ol, r.edgeArcs || [], r.edgeSegs || [], r.parts, r.holes) };
+    var paths = (r.regions || []).map(vertexLoop).filter(Boolean);
+    return { cutPaths: paths, parts: r.parts, outline: ol, info: r.info, holes: r.holes, cutouts: findCutouts(ol, r.edgeArcs || [], r.edgeSegs || [], r.parts, r.holes, paths) };
   }
 
   /* ---------- writers ---------- */

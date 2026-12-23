@@ -103,8 +103,48 @@ var PCBDOC = (function () {
   }
   var U = 1 / 10000; // Altium internal unit -> mil
 
+  // A repeated schematic channel may use C129 as its source but C129A on the PCB.
+  function placedRef(c, label) {
+    var source = (c.SOURCEDESIGNATOR || '').trim(), actual = (label || c.DESIGNATOR || '').trim();
+    if (!source || /\?$/.test(source)) return actual || source;
+    if (/^[^\d\s]+\d+[a-z]+$/i.test(source) && !/\d[a-z]+$/i.test(actual)) return source;
+    return /^[^\d\s.=]+\d+[a-z]*$/i.test(actual) ? actual : source;
+  }
+
+  // ShapeBasedRegions6 contains arc vertices, Regions6 the tessellated fallback.
+  function boardRegions(d, extended) {
+    var out = [];
+    if (!d) return out;
+    var v = new DataView(d.buffer, d.byteOffset, d.byteLength);
+    for (var p = 0; p + 5 <= d.length;) {
+      var s = p + 5, end = s + v.getUint32(p + 1, true);
+      if (end > d.length) break;
+      p = end;
+      if (end - s < 26 || d[s - 5] !== 11) continue;
+      var start = s + 22, pos = start + v.getUint32(s + 18, true);
+      if (pos + 4 > end) continue;
+      var o = props(latin1(d, start, pos).replace(/\0+$/, ''));
+      if (!/^(true|1)$/i.test(o.ISBOARDCUTOUT) || +(o.KIND || 0) !== 0) continue;
+      var n = v.getUint32(pos, true) + (extended ? 1 : 0), stride = extended ? 37 : 16;
+      pos += 4;
+      if (!n || pos + n * stride > end) continue;
+      var vertices = [];
+      for (var i = 0; i < n; i++, pos += stride) {
+        vertices.push(extended ? {
+          kind: String(d[pos]), x: v.getInt32(pos + 1, true) * U, y: v.getInt32(pos + 5, true) * U,
+          cx: v.getInt32(pos + 9, true) * U, cy: v.getInt32(pos + 13, true) * U,
+          r: v.getInt32(pos + 17, true) * U, sa: v.getFloat64(pos + 21, true), ea: v.getFloat64(pos + 29, true)
+        } : { kind: '0', x: v.getFloat64(pos, true) * U, y: v.getFloat64(pos + 8, true) * U });
+      }
+      out.push(vertices);
+    }
+    return out;
+  }
+
   function parse(u8) {
-    var f = readCfb(u8);
+    return parseStreams(readCfb(u8));
+  }
+  function parseStreams(f) {
     function get(name) { var k = Object.keys(f).filter(function (p) { return p.toUpperCase() === name.toUpperCase(); })[0]; return k ? f[k]() : null; }
     var compData = get('Components6/Data'), padData = get('Pads6/Data');
     if (!compData || !padData) throw new Error('В .PcbDoc не найдены потоки компонентов и падов. Это точно файл платы Altium (а не библиотека .PcbLib)?');
@@ -114,7 +154,7 @@ var PCBDOC = (function () {
 
     // values from comment texts
     var ws = {}, wsData = get('WideStrings6/Data'); if (wsData) try { ws = wideStrings(wsData); } catch (e) {}
-    var txtData = get('Texts6/Data'), values = {};
+    var txtData = get('Texts6/Data'), values = {}, labels = {};
     if (txtData) {
       var tdv = new DataView(txtData.buffer, txtData.byteOffset, txtData.byteLength), tp = 0;
       while (tp + 5 <= txtData.length) {
@@ -126,6 +166,7 @@ var PCBDOC = (function () {
         var l2 = tdv.getUint32(p2, true), s2 = p2 + 4, text = '';
         if (ws[wi] != null) text = ws[wi];
         else if (l2 > 0) { var sl = txtData[s2]; text = latin1(txtData, s2 + 1, Math.min(s2 + 1 + sl, s2 + l2)); }
+        if (l1 >= 123 && txtData[s1 + 41] && comp !== NONE16 && /^[^\s.=]+\d+[a-z]*$/i.test(text.trim())) labels[comp] = text.trim();
         if (isComment && comp !== NONE16 && text && text.charAt(0) !== '.' && text.charAt(0) !== '=') values[comp] = text.replace(/\r?\n/g, ' ').trim();
         tp = s2 + l2;
       }
@@ -173,7 +214,7 @@ var PCBDOC = (function () {
     // the other copies get the letters only: "IC?", "T?"; same-looking names differ by invisible zero-width marks; footprints that are not from the schematic (no link, no nets) are kept out of the BOM
     var byName = {}, used = {};
     order.forEach(function (ci) {
-      var c = comps[ci], p = parts[ci], nm = (c.SOURCEDESIGNATOR || '').trim().replace(/\s+/g, '_');
+      var c = comps[ci], p = parts[ci], nm = placedRef(c, labels[ci]).trim().replace(/\s+/g, '_');
       p.free = !c.SOURCEUNIQUEID && p.pins.every(function (q) { return q.net === 'UNCONNECTED'; });
       if (/^comment$/i.test(p.value)) p.value = '';
       if (!nm) { p.ref = uniq('no designator'); return; }
@@ -196,7 +237,9 @@ var PCBDOC = (function () {
       eachRec('Arcs6/Data', 1, function (l, dv, s) { edgeArcs.push([l, dv.getInt32(s + 13, true) * U, dv.getInt32(s + 17, true) * U, dv.getInt32(s + 21, true) * U, dv.getFloat64(s + 25, true), dv.getFloat64(s + 33, true)]); });
       eachRec('Tracks6/Data', 4, function (l, dv, s) { edgeSegs.push([l, dv.getInt32(s + 13, true) * U, dv.getInt32(s + 17, true) * U, dv.getInt32(s + 21, true) * U, dv.getInt32(s + 25, true) * U]); });
     } catch (e) {}
-    return { parts: list, board: board, nPads: nPads, holes: holes, edgeArcs: edgeArcs, edgeSegs: edgeSegs,
+    var regions = boardRegions(get('ShapeBasedRegions6/Data'), true);
+    if (!regions.length) regions = boardRegions(get('Regions6/Data'), false);
+    return { regions: regions, parts: list, board: board, nPads: nPads, holes: holes, edgeArcs: edgeArcs, edgeSegs: edgeSegs,
              info: comps.length + ' компонентов, ' + nPads + ' падов, ' + nets.length + ' цепей' + (withVal ? ', номиналы у ' + withVal : '') };
   }
   function mil(v) { var m = /^(-?[\d.eE+-]+)\s*(mil|mm)?$/.exec(String(v || '').trim()); if (!m) return 0; return +m[1] * (m[2] === 'mm' ? 1 / 0.0254 : 1); }
@@ -223,6 +266,6 @@ var PCBDOC = (function () {
       (part.bodies = part.bodies || []).push(b);
     }
   }
-  return { isCfb: isCfb, readCfb: readCfb, parse: parse };
+  return { parseStreams: parseStreams, placedRef: placedRef, isCfb: isCfb, readCfb: readCfb, parse: parse };
 })();
 if (typeof module !== 'undefined') module.exports = PCBDOC;

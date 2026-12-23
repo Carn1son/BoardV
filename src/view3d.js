@@ -142,6 +142,11 @@ var BV3D = (function () {
     var bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
     M.outline.forEach(function (q) { bx0 = Math.min(bx0, q[0]); by0 = Math.min(by0, q[1]); bx1 = Math.max(bx1, q[0]); by1 = Math.max(by1, q[1]); });
     var shape = new T.Shape(); M.outline.forEach(function (q, i) { i ? shape.lineTo(q[0] * MIL, q[1] * MIL) : shape.moveTo(q[0] * MIL, q[1] * MIL); });
+    (M.cutPaths || []).forEach(function (path) {
+      var hole = new T.Path();
+      path.forEach(function (q, i) { i ? hole.lineTo(q[0] * MIL, q[1] * MIL) : hole.moveTo(q[0] * MIL, q[1] * MIL); });
+      shape.holes.push(hole);
+    });
     // drilled holes go right through the board: through-hole pads and mounting holes
     var drills = (M.holes || []).slice();
     (M.cutouts || []).forEach(function (h) { drills.push([h[0], h[1], h[2] * 2, 'cut']); }); // board cut-outs: same see-through, bare FR4 wall
@@ -173,6 +178,11 @@ var BV3D = (function () {
           var w = (q.w || q.r * 2) * MIL * k, h = (q.h || q.r * 2) * MIL * k, r = q.sh === 'c' || q.sh === 'o' ? Math.min(w, h) / 2 : q.sh === 'rr' ? Math.min(w, h) / 2 * (q.cr == null ? 0.5 : q.cr) : q.sh ? 0 : Math.min(w, h) / 4;
           g.beginPath(); if (g.roundRect) g.roundRect(-w / 2, -h / 2, w, h, r); else g.rect(-w / 2, -h / 2, w, h); g.fill(); g.restore();
         });
+      });
+      (M.cutPaths || []).forEach(function (path) {
+        g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath();
+        path.forEach(function (q, i) { i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])); });
+        g.closePath(); g.fill(); g.restore();
       });
       if (drills.length) { g.globalCompositeOperation = 'destination-out'; drills.forEach(function (h) { g.beginPath(); g.arc(X(h[0]), Y(h[1]), h[2] / 2 * MIL * k, 0, Math.PI * 2); g.fill(); }); g.globalCompositeOperation = 'source-over'; }
       var tex = new T.CanvasTexture(c); if ('colorSpace' in tex) tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;

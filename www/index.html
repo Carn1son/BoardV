@@ -583,7 +583,7 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
             <button class="btn sm" id="cfgReset" type="button" title="Вернуть все настройки по умолчанию">Сбросить всё</button>
           </div>
           <input type="file" id="cfgFile" accept=".json,.js,application/json,text/javascript" hidden>
-          <div class="verrow"><div class="note" id="verLine">Версия V1.33 · 14.12.2026</div><button type="button" class="btn sm secret" id="secretBtn" hidden></button></div>
+          <div class="verrow"><div class="note" id="verLine">Версия V1.34 · 23.12.2026</div><button type="button" class="btn sm secret" id="secretBtn" hidden></button></div>
           <div class="links">
             <a class="lk gh" href="https://github.com/Carn1son/BoardV/releases/latest" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span><b>GitHub</b><small>Последние версии BoardV</small></span><i aria-hidden="true">↗</i></a>
             <a class="lk tg" href="https://t.me/carnison" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#2aabee"/><path fill="#fff" d="M5.4 11.8l11.2-4.3c.5-.2 1 .1.8.9l-1.9 9c-.1.6-.5.8-1 .5l-2.9-2.1-1.4 1.3c-.2.2-.3.3-.6.3l.2-3 5.4-4.9c.2-.2 0-.3-.3-.1l-6.7 4.2-2.9-.9c-.6-.2-.6-.6.1-.9z"/></svg><span><b>@carnison</b><small>Telegram — вопросы и идеи</small></span><i aria-hidden="true">↗</i></a>
@@ -744,8 +744,48 @@ var PCBDOC = (function () {
   }
   var U = 1 / 10000; // Altium internal unit -> mil
 
+  // A repeated schematic channel may use C129 as its source but C129A on the PCB.
+  function placedRef(c, label) {
+    var source = (c.SOURCEDESIGNATOR || '').trim(), actual = (label || c.DESIGNATOR || '').trim();
+    if (!source || /\?$/.test(source)) return actual || source;
+    if (/^[^\d\s]+\d+[a-z]+$/i.test(source) && !/\d[a-z]+$/i.test(actual)) return source;
+    return /^[^\d\s.=]+\d+[a-z]*$/i.test(actual) ? actual : source;
+  }
+
+  // ShapeBasedRegions6 contains arc vertices, Regions6 the tessellated fallback.
+  function boardRegions(d, extended) {
+    var out = [];
+    if (!d) return out;
+    var v = new DataView(d.buffer, d.byteOffset, d.byteLength);
+    for (var p = 0; p + 5 <= d.length;) {
+      var s = p + 5, end = s + v.getUint32(p + 1, true);
+      if (end > d.length) break;
+      p = end;
+      if (end - s < 26 || d[s - 5] !== 11) continue;
+      var start = s + 22, pos = start + v.getUint32(s + 18, true);
+      if (pos + 4 > end) continue;
+      var o = props(latin1(d, start, pos).replace(/\0+$/, ''));
+      if (!/^(true|1)$/i.test(o.ISBOARDCUTOUT) || +(o.KIND || 0) !== 0) continue;
+      var n = v.getUint32(pos, true) + (extended ? 1 : 0), stride = extended ? 37 : 16;
+      pos += 4;
+      if (!n || pos + n * stride > end) continue;
+      var vertices = [];
+      for (var i = 0; i < n; i++, pos += stride) {
+        vertices.push(extended ? {
+          kind: String(d[pos]), x: v.getInt32(pos + 1, true) * U, y: v.getInt32(pos + 5, true) * U,
+          cx: v.getInt32(pos + 9, true) * U, cy: v.getInt32(pos + 13, true) * U,
+          r: v.getInt32(pos + 17, true) * U, sa: v.getFloat64(pos + 21, true), ea: v.getFloat64(pos + 29, true)
+        } : { kind: '0', x: v.getFloat64(pos, true) * U, y: v.getFloat64(pos + 8, true) * U });
+      }
+      out.push(vertices);
+    }
+    return out;
+  }
+
   function parse(u8) {
-    var f = readCfb(u8);
+    return parseStreams(readCfb(u8));
+  }
+  function parseStreams(f) {
     function get(name) { var k = Object.keys(f).filter(function (p) { return p.toUpperCase() === name.toUpperCase(); })[0]; return k ? f[k]() : null; }
     var compData = get('Components6/Data'), padData = get('Pads6/Data');
     if (!compData || !padData) throw new Error('В .PcbDoc не найдены потоки компонентов и падов. Это точно файл платы Altium (а не библиотека .PcbLib)?');
@@ -755,7 +795,7 @@ var PCBDOC = (function () {
 
     // values from comment texts
     var ws = {}, wsData = get('WideStrings6/Data'); if (wsData) try { ws = wideStrings(wsData); } catch (e) {}
-    var txtData = get('Texts6/Data'), values = {};
+    var txtData = get('Texts6/Data'), values = {}, labels = {};
     if (txtData) {
       var tdv = new DataView(txtData.buffer, txtData.byteOffset, txtData.byteLength), tp = 0;
       while (tp + 5 <= txtData.length) {
@@ -767,6 +807,7 @@ var PCBDOC = (function () {
         var l2 = tdv.getUint32(p2, true), s2 = p2 + 4, text = '';
         if (ws[wi] != null) text = ws[wi];
         else if (l2 > 0) { var sl = txtData[s2]; text = latin1(txtData, s2 + 1, Math.min(s2 + 1 + sl, s2 + l2)); }
+        if (l1 >= 123 && txtData[s1 + 41] && comp !== NONE16 && /^[^\s.=]+\d+[a-z]*$/i.test(text.trim())) labels[comp] = text.trim();
         if (isComment && comp !== NONE16 && text && text.charAt(0) !== '.' && text.charAt(0) !== '=') values[comp] = text.replace(/\r?\n/g, ' ').trim();
         tp = s2 + l2;
       }
@@ -814,7 +855,7 @@ var PCBDOC = (function () {
     // the other copies get the letters only: "IC?", "T?"; same-looking names differ by invisible zero-width marks; footprints that are not from the schematic (no link, no nets) are kept out of the BOM
     var byName = {}, used = {};
     order.forEach(function (ci) {
-      var c = comps[ci], p = parts[ci], nm = (c.SOURCEDESIGNATOR || '').trim().replace(/\s+/g, '_');
+      var c = comps[ci], p = parts[ci], nm = placedRef(c, labels[ci]).trim().replace(/\s+/g, '_');
       p.free = !c.SOURCEUNIQUEID && p.pins.every(function (q) { return q.net === 'UNCONNECTED'; });
       if (/^comment$/i.test(p.value)) p.value = '';
       if (!nm) { p.ref = uniq('no designator'); return; }
@@ -837,7 +878,9 @@ var PCBDOC = (function () {
       eachRec('Arcs6/Data', 1, function (l, dv, s) { edgeArcs.push([l, dv.getInt32(s + 13, true) * U, dv.getInt32(s + 17, true) * U, dv.getInt32(s + 21, true) * U, dv.getFloat64(s + 25, true), dv.getFloat64(s + 33, true)]); });
       eachRec('Tracks6/Data', 4, function (l, dv, s) { edgeSegs.push([l, dv.getInt32(s + 13, true) * U, dv.getInt32(s + 17, true) * U, dv.getInt32(s + 21, true) * U, dv.getInt32(s + 25, true) * U]); });
     } catch (e) {}
-    return { parts: list, board: board, nPads: nPads, holes: holes, edgeArcs: edgeArcs, edgeSegs: edgeSegs,
+    var regions = boardRegions(get('ShapeBasedRegions6/Data'), true);
+    if (!regions.length) regions = boardRegions(get('Regions6/Data'), false);
+    return { regions: regions, parts: list, board: board, nPads: nPads, holes: holes, edgeArcs: edgeArcs, edgeSegs: edgeSegs,
              info: comps.length + ' компонентов, ' + nPads + ' падов, ' + nets.length + ' цепей' + (withVal ? ', номиналы у ' + withVal : '') };
   }
   function mil(v) { var m = /^(-?[\d.eE+-]+)\s*(mil|mm)?$/.exec(String(v || '').trim()); if (!m) return 0; return +m[1] * (m[2] === 'mm' ? 1 / 0.0254 : 1); }
@@ -864,7 +907,7 @@ var PCBDOC = (function () {
       (part.bodies = part.bodies || []).push(b);
     }
   }
-  return { isCfb: isCfb, readCfb: readCfb, parse: parse };
+  return { parseStreams: parseStreams, placedRef: placedRef, isCfb: isCfb, readCfb: readCfb, parse: parse };
 })();
 
 
@@ -920,7 +963,7 @@ var BV = (function () {
     return o;
   }
   function parseAscii(text) {
-    var nets = [], comps = [], pads = [], texts = [], board = null, edgeArcs = [], edgeSegs = [];
+    var regions = [], nets = [], comps = [], pads = [], texts = [], board = null, edgeArcs = [], edgeSegs = [];
     var lines = text.split(/\r?\n/);
     for (var i = 0; i < lines.length; i++) {
       var L = lines[i];
@@ -930,7 +973,8 @@ var BV = (function () {
       else if (t === 'component') comps.push(r);
       else if (t === 'pad') pads.push(r);
       else if (t === 'board' && !board && 'VX0' in r) board = r;
-      else if (t === 'text' && /true/i.test(r.COMMENT || '') && r.COMPONENT != null) texts.push(r);
+      else if (t === 'region' && /^(true|1)$/i.test(r.ISBOARDCUTOUT) && +(r.KIND || 0) === 0) regions.push(asciiOutline(r));
+      else if (t === 'text' && (/^(true|1)$/i.test(r.COMMENT) || /^(true|1)$/i.test(r.DESIGNATOR)) && r.COMPONENT != null) texts.push(r);
       else if ((t === 'arc' || t === 'track') && /^(MECHANICAL\d+|KEEPOUT)$/i.test(r.LAYER || '') && r.COMPONENT == null) {
         if (t === 'arc') edgeArcs.push([r.LAYER.toUpperCase(), toMil(r['LOCATION.X'], 'mil'), toMil(r['LOCATION.Y'], 'mil'), toMil(r.RADIUS, 'mil'), num(r.STARTANGLE), num(r.ENDANGLE)]);
         else edgeSegs.push([r.LAYER.toUpperCase(), toMil(r.X1, 'mil'), toMil(r.Y1, 'mil'), toMil(r.X2, 'mil'), toMil(r.Y2, 'mil')]);
@@ -938,12 +982,16 @@ var BV = (function () {
     }
     texts.forEach(function (tr) {
       var ci = parseInt(tr.COMPONENT, 10), v = (tr.TEXT || '').trim();
-      if (ci >= 0 && ci < comps.length && v && v.charAt(0) !== '=') comps[ci]._value = v;
+      if (ci >= 0 && ci < comps.length && v && v.charAt(0) !== '=') {
+        if (/^(true|1)$/i.test(tr.DESIGNATOR)) comps[ci]._label = v;
+        else comps[ci]._value = v;
+      }
     });
     var parts = {}, order = [];
+    var reader = typeof PCBDOC !== 'undefined' ? PCBDOC : require('./pcbdoc.js');
     for (var c = 0; c < comps.length; c++) {
       var cr = comps[c];
-      var ref = cleanRef(cr.SOURCEDESIGNATOR || cr.DESIGNATOR || cr.NAME || '');
+      var ref = cleanRef(reader.placedRef(cr, cr._label) || cr.NAME || '');
       var bottom = /bottom/i.test(cr.LAYER || '');
       comps[c]._ref = ref; comps[c]._bottom = bottom;
     }
@@ -991,14 +1039,16 @@ var BV = (function () {
     });
     var outline = board ? asciiOutline(board) : null;
     var plist = order.map(function (k) { return parts[k]; });
-    return { parts: plist, outline: outline, holes: holes, cutouts: findCutouts(outline, edgeArcs, edgeSegs, plist, holes),
+    var paths = regions.filter(Boolean);
+    return { parts: plist, outline: outline, holes: holes, cutPaths: paths, cutouts: findCutouts(outline, edgeArcs, edgeSegs, plist, holes, paths),
              info: comps.length + ' компонентов, ' + pads.length + ' падов, ' + nets.length + ' цепей' };
   }
   /* holes cut out of the board that the board shape itself does not carry: whole circles drawn on the layer that holds
      the board edge (the mechanical layer whose lines run along the outline), lying fully inside the board and not
      centred on a component (lens / body circles on the same layer). arcs: [layer, cx, cy, r, sa, ea]; segs: [layer, x1, y1, x2, y2] */
-  function findCutouts(outline, arcs, segs, parts, holes) {
-    if (!outline || outline.length < 4 || !arcs.length) return [];
+  function inOutline(outline, x, y) { var c = false; for (var i = 0, j = outline.length - 1; i < outline.length; j = i++) { var a = outline[i], b = outline[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+  function findCutouts(outline, arcs, segs, parts, holes, paths) {
+    if (!outline || outline.length < 4 || (!arcs.length && !segs.length)) return [];
     function dEdge(x, y) {
       var m = Infinity;
       for (var i = 0; i + 1 < outline.length; i++) {
@@ -1007,19 +1057,42 @@ var BV = (function () {
       }
       return m;
     }
-    function inside(x, y) { var c = false; for (var i = 0, j = outline.length - 1; i < outline.length; j = i++) { var a = outline[i], b = outline[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+
     var score = {};
     arcs.forEach(function (a) { [a[4], a[5]].forEach(function (ang) { var t = ang * Math.PI / 180; if (dEdge(a[1] + a[3] * Math.cos(t), a[2] + a[3] * Math.sin(t)) < 3) score[a[0]] = (score[a[0]] || 0) + 1; }); });
     segs.forEach(function (s) { if (dEdge(s[1], s[2]) < 3 && dEdge(s[3], s[4]) < 3) score[s[0]] = (score[s[0]] || 0) + 2; });
     var layer = null, best = 3; Object.keys(score).forEach(function (l) { if (score[l] > best) { best = score[l]; layer = l; } });
     if (layer == null) return [];
+    // Infer closed interior routes only on the layer matching the perimeter.
+    // Explicit board regions take precedence over their mechanical copies.
+    if (paths.length) return [];
+    var routes = segs.filter(function (s) { return String(s[0]) === layer; })
+      .map(function (s) { return [[s[1], s[2]], [s[3], s[4]]]; });
+    arcs.forEach(function (a) {
+      if (String(a[0]) !== layer || !(a[3] > 0)) return;
+      var sweep = ((a[5] - a[4]) % 360 + 360) % 360;
+      if (!(sweep >= 0.01 && sweep <= 359.99)) return;
+      var pts = [], n = Math.ceil(sweep / 2);
+      for (var i = 0; i <= n; i++) {
+        var angle = (a[4] + sweep * i / n) * Math.PI / 180;
+        pts.push([a[1] + a[3] * Math.cos(angle), a[2] + a[3] * Math.sin(angle)]);
+      }
+      routes.push(pts);
+    });
+    chain(routes).forEach(function (line) {
+      var a = line[0], b = line[line.length - 1];
+      if (line.length < 4 || Math.hypot(a[0] - b[0], a[1] - b[1]) >= 1) return;
+      if (!line.every(function (q) { return inOutline(outline, q[0], q[1]) && dEdge(q[0], q[1]) > 1; })) return;
+      line[line.length - 1] = a;
+      paths.push(line);
+    });
     // circles around a component (lens, holder, body marks) are not holes: anything within 7.5 mm of a component's pins is left alone
     var boxes = parts.map(function (p) { var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; p.pins.forEach(function (q) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }); return [x0 - 300, y0 - 300, x1 + 300, y1 + 300]; });
     var drilled = (holes || []).concat([].concat.apply([], parts.map(function (p) { return p.pins.filter(function (q) { return q.hole > 0; }).map(function (q) { return [q.x, q.y, q.hole]; }); })));
     return arcs.filter(function (a) {
       var sw = ((a[5] - a[4]) % 360 + 360) % 360;
       if (String(a[0]) !== String(layer) || !(sw < 0.01 || sw > 359.99) || a[3] < 39) return false; // whole circles of 1 mm and more
-      if (!inside(a[1], a[2]) || dEdge(a[1], a[2]) < a[3] + 2) return false;
+      if (!inOutline(outline, a[1], a[2]) || dEdge(a[1], a[2]) < a[3] + 2) return false;
       if (drilled.some(function (h) { return Math.hypot(h[0] - a[1], h[1] - a[2]) < a[3]; })) return false; // just the drawing of a hole that is already drilled
       return !boxes.some(function (b) { return a[1] >= b[0] && a[1] <= b[2] && a[2] >= b[1] && a[2] <= b[3]; });
     }).map(function (a) { return [a[1], a[2], a[3]]; });
@@ -1031,7 +1104,10 @@ var BV = (function () {
                cx: toMil(b['CX' + i], 'mil'), cy: toMil(b['CY' + i], 'mil'), r: toMil(b['R' + i], 'mil'),
                sa: num(b['SA' + i]), ea: num(b['EA' + i]) });
     }
-    if (v.length < 3) return null;
+    return vertexLoop(v);
+  }
+  function vertexLoop(v) {
+    if (!v.length) return null;
     // as in KiCad's importer: a round vertex is an arc from SA to EA (counter-clockwise) around (CX, CY),
     // walked from whichever end lies at the vertex point; a point every 1.5° keeps round boards round
     var pts = [];
@@ -1044,7 +1120,9 @@ var BV = (function () {
         for (var s = 0; s <= ns; s++) { var t = fwd ? s / ns : 1 - s / ns, ang = sa + sw * t; pts.push([a.cx + a.r * Math.cos(ang), a.cy + a.r * Math.sin(ang)]); }
       } else pts.push([a.x, a.y]);
     }
-    pts.push(pts[0]);
+    pts = pts.filter(function (q, i) { return !i || Math.hypot(q[0] - pts[i-1][0], q[1] - pts[i-1][1]) > 1e-6; });
+    if (pts.length < 3 || pts.some(function (q) { return !isFinite(q[0]) || !isFinite(q[1]); })) return null;
+    if (Math.hypot(pts[0][0] - pts[pts.length-1][0], pts[0][1] - pts[pts.length-1][1]) > 1e-6) pts.push(pts[0]);
     return pts;
   }
 
@@ -1183,7 +1261,13 @@ var BV = (function () {
     var lines = chain(segs.filter(function (s) { return s.length > 1; }));
     if (!lines.length) throw new Error('В Gerber не найдено линий контура');
     lines.sort(function (a, b) { return bboxArea(b) - bboxArea(a); });
-    return { outline: closeLoop(lines[0]), info: segs.length + ' отрезков, контур ' + lines[0].length + ' точек' };
+    var perimeter = closeLoop(lines[0]);
+    var inner = lines.slice(1).filter(function (line) {
+      var a = line[0], b = line[line.length - 1];
+      return line.length >= 4 && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1 &&
+        line.every(function (q) { return inOutline(perimeter, q[0], q[1]); });
+    });
+    return { outline: perimeter, cutPaths: inner.map(function (line) { return closeLoop(line); }), info: segs.length + ' отрезков, контур ' + lines[0].length + ' точек' };
   }
   function bboxArea(p) {
     var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -1270,10 +1354,14 @@ var BV = (function () {
     });
     outline = outline.map(function (q) { return [q[0] + dx, q[1] + dy]; });
     var holes = (src.pins && src.pins.holes || []).map(function (h) { return [h[0] + dx, h[1] + dy, h[2]]; }); // 3D: drilled holes move too
-    var cutouts = (src.pins && src.pins.cutouts || []).map(function (h) { return [h[0] + dx, h[1] + dy, h[2]]; });
+    var routed = src.outline && src.outline.cutPaths;
+    var cutPaths = (routed && routed.length ? routed : (src.pins && src.pins.cutPaths || [])).map(function (path) {
+      return path.map(function (q) { return [q[0] + dx, q[1] + dy]; });
+    });
+    var cutouts = (routed && routed.length ? [] : (src.pins && src.pins.cutouts || [])).map(function (h) { return [h[0] + dx, h[1] + dy, h[2]]; });
     var nets = {};
     parts.forEach(function (p) { p.pins.forEach(function (q) { nets[q.net] = 1; }); });
-    return { parts: parts, outline: outline, warnings: warnings, holes: holes, cutouts: cutouts, w: x1 - x0 + 20, h: y1 - y0 + 20,
+    return { parts: parts, outline: outline, warnings: warnings, holes: holes, cutPaths: cutPaths, cutouts: cutouts, w: x1 - x0 + 20, h: y1 - y0 + 20,
              nPins: parts.reduce(function (s, p) { return s + p.pins.length; }, 0),
              nNets: Object.keys(nets).filter(function (n) { return n !== 'UNCONNECTED'; }).length };
   }
@@ -1418,12 +1506,12 @@ var BV = (function () {
                pins: p.pins.map(function (q) { var o = { x: q[0], y: q[1], name: String(q[2]), net: q[3] || 'UNCONNECTED', r: q[4] == null ? NaN : q[4] };
                  if (q[5]) { o.w = q[5][0]; o.h = q[5][1]; o.rot = q[5][2] || 0; o.sh = q[5][3]; o.cr = q[5][4] || 0; } return o; }) };
     });
-    var m = finalize(parts, d.outline); m.title = d.name || ''; return m;
+    var m = finalize(parts, d.outline); m.cutPaths = d.cutPaths || []; m.cutouts = d.cutouts || []; m.title = d.name || ''; return m;
   }
   function writeJson(b, name) {
     function r1(v) { return Math.round(v * 10) / 10; }
     return JSON.stringify({
-      format: 'altium-boardview/1', name: name || '', units: 'mil',
+      format: 'altium-boardview/1', name: name || '', units: 'mil', cutPaths: b.cutPaths, cutouts: b.cutouts,
       outline: b.outline.map(function (q) { return [r1(q[0]), r1(q[1])]; }),
       parts: b.parts.map(function (p) {
         return { ref: p.ref, side: p.bottom ? 'B' : 'T', smd: !!p.smd, free: p.free ? 1 : undefined, rot: p.rot || undefined, value: p.value || '', footprint: p.footprint || '', desc: p.desc || '',
@@ -1465,7 +1553,8 @@ var BV = (function () {
     var P = typeof PCBDOC !== 'undefined' ? PCBDOC : require('./pcbdoc.js');
     var r = P.parse(u8);
     var ol = r.board ? asciiOutline(r.board) : null;
-    return { parts: r.parts, outline: ol, info: r.info, holes: r.holes, cutouts: findCutouts(ol, r.edgeArcs || [], r.edgeSegs || [], r.parts, r.holes) };
+    var paths = (r.regions || []).map(vertexLoop).filter(Boolean);
+    return { cutPaths: paths, parts: r.parts, outline: ol, info: r.info, holes: r.holes, cutouts: findCutouts(ol, r.edgeArcs || [], r.edgeSegs || [], r.parts, r.holes, paths) };
   }
 
   /* ---------- writers ---------- */
@@ -2623,7 +2712,7 @@ var BVDM=(()=>{var tt=Object.defineProperty;var Gt=Object.getOwnPropertyDescript
     var model = null, used = [], pinNames = true;
     try {
       if (by.json) { model = BV.readJson(by.json[0].text); used.push(by.json[0].name); }
-      else if (by.pcbdoc) { var pb = BV.build({ pins: BV.parsePcbDoc(by.pcbdoc[0].bin) }); model = BV.finalize(pb.parts, pb.outline); model.holes = pb.holes; model.cutouts = pb.cutouts; used.push(by.pcbdoc[0].name); }
+      else if (by.pcbdoc) { var pb = BV.build({ pins: BV.parsePcbDoc(by.pcbdoc[0].bin) }); model = BV.finalize(pb.parts, pb.outline); model.holes = pb.holes; model.cutouts = pb.cutouts; model.cutPaths = pb.cutPaths; used.push(by.pcbdoc[0].name); }
       else if (by.bvr) { model = BV.readBvr(by.bvr[0].text); used.push(by.bvr[0].name); }
       else if (FMT.TYPES.some(function (t) { return by[t]; })) { var ft = FMT.TYPES.filter(function (t) { return by[t]; })[0]; model = FMT.read(ft, by[ft][0]); used.push(by[ft][0].name); pinNames = !/^(brd2|cst)$/.test(ft); }
       else if (by.ascpins) { model = FMT.readAsc(items); used = items.filter(function (i) { return /^asc/.test(i.type); }).map(function (i) { return i.name; }); }
@@ -2632,7 +2721,7 @@ var BVDM=(()=>{var tt=Object.defineProperty;var Gt=Object.getOwnPropertyDescript
         var p = by.ascii ? by.ascii[0] : by.ipc356[0];
         var s = { pins: by.ascii ? BV.parseAscii(p.text) : BV.parseIpc356(p.text) };
         if (by.gerber) try { s.outline = BV.parseGerber(by.gerber[0].text); used.push(by.gerber[0].name); } catch (e) {}
-        var b = BV.build(s); model = BV.finalize(b.parts, b.outline); model.holes = b.holes; model.cutouts = b.cutouts; used.unshift(p.name);
+        var b = BV.build(s); model = BV.finalize(b.parts, b.outline); model.holes = b.holes; model.cutouts = b.cutouts; model.cutPaths = b.cutPaths; used.unshift(p.name);
       }
     } catch (e) { showError('Не удалось открыть файл', e.message); return; }
     if (!model && !meta.length && by.locked) { showError(by.locked[0].error, by.locked[0].detail); return; }
@@ -2839,6 +2928,10 @@ var BVDM=(()=>{var tt=Object.defineProperty;var Gt=Object.getOwnPropertyDescript
     ctx.beginPath();
     M.outline.forEach(function (q, i) { var s = w2s(q[0], q[1]); bx0 = Math.min(bx0, s[0]); bx1 = Math.max(bx1, s[0]); by0 = Math.min(by0, s[1]); by1 = Math.max(by1, s[1]); i ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]); });
     ctx.closePath();
+    (M.cutPaths || []).forEach(function (path) {
+      path.forEach(function (q, i) { var pt = w2s(q[0], q[1]); i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]); });
+      ctx.closePath();
+    });
     (M.cutouts || []).forEach(function (h) { var s = w2s(h[0], h[1]); ctx.moveTo(s[0] + h[2] * V.k, s[1]); ctx.arc(s[0], s[1], h[2] * V.k, 0, Math.PI * 2, true); ctx.closePath(); }); // holes cut out of the board
     ctx.save(); if (FX.boardGlow > 0 && !NB) { ctx.shadowColor = C.edge; ctx.shadowBlur = FX.boardGlow; }
     if (FX.boardGrad) { var gr = ctx.createLinearGradient(bx0, by0, bx1, by1); gr.addColorStop(0, C.board); gr.addColorStop(1, C.board2); ctx.fillStyle = gr; } else ctx.fillStyle = C.board;
@@ -3652,7 +3745,7 @@ var BVDM=(()=>{var tt=Object.defineProperty;var Gt=Object.getOwnPropertyDescript
     if (APP_MODE === 'android') {
       if (!window.BoardVUpdater.canInstall()) { updSet('perm'); return; }
       updSet('downloading', { pct: 0 }); window.BoardVUpdater.install(UPD_PAGE + '/download/BoardV.apk');
-    } else if (UPD.mode === 'portable') { window.open(UPD_PAGE + '/download/' + ((window.bvDesktop && window.bvDesktop.portableName) || 'BoardV-portable.exe')); }
+    } else if (UPD.mode === 'portable') { window.open(UPD_PAGE + '/download/' + 'BoardV-Setup.exe'); }
     else { updSet('downloading', { pct: 0 }); window.bvDesktop.update.download(); }
   }
   window.bvUpdateEvent = function (type, arg) { // from the Android app

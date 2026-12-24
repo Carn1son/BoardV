@@ -8,6 +8,8 @@ var I18N = (function () {
     'Нажатие на площадку: цепь ⟷ компонент': 'Tap on a pad: net ⟷ component', '3D-модели компонентов (STEP)': 'Component 3D models (STEP)',
     'Нижняя сторона (зеркально)': 'Bottom side (mirrored)', 'Верхняя сторона': 'Top side',
     '3D-вид платы': '3D board view', '2D-вид платы': '2D board view', '3D-просмотр платы': '3D board view', 'Шелкография в 3D': 'Silkscreen in 3D', 'Вид платы': 'Board view', '3D-вид': '3D view', '2D-вид': '2D view', 'Перспектива': 'Perspective', 'Закрыть 3D (Esc)': 'Close 3D (Esc)', 'Закрыть 3D': 'Close 3D', 'Загрузка 3D…': 'Loading 3D…', '3D-модели:': '3D models:', 'Не удалось открыть 3D': 'Could not open 3D',
+    'Проекты': 'Projects', 'Добавить файл': 'Add file', 'Один проект': 'Single view', 'Слева и справа': 'Side by side', 'Сверху и снизу': 'Stacked',
+    'Перетащите к краю для разделения': 'Drag to an edge to split', 'Прорези': 'Slots', 'Восстановить прорези по перфорации': 'Infer slots from perforations',
     'Открыть файлы': 'Open files', 'Открыть файл': 'Open file', 'Открыть': 'Open', 'Сторона платы': 'Board side',
     'Верх': 'Top', 'Низ': 'Bottom', 'Обе': 'Both', 'Повернуть на 90° (R)': 'Rotate 90° (R)', 'Повернуть по часовой (R)': 'Rotate clockwise (R)', 'Повернуть против часовой (Shift+R)': 'Rotate counter-clockwise (Shift+R)', 'Поворот по часовой': 'Rotate clockwise', 'Поворот против часовой': 'Rotate counter-clockwise', 'Вписать плату': 'Fit board',
     'Показать или скрыть BOM справа': 'Show or hide the BOM on the right', 'Настройки': 'Settings', 'Закрыть настройки': 'Close settings',
@@ -154,6 +156,8 @@ var I18N = (function () {
   function tr(s) { return s && CYR.test(s) ? s.replace(RX, function (m) { return EN[m]; }) : s; }
   var lang = 'ru', busy = false, ATTRS = ['title', 'placeholder', 'aria-label'];
   function doText(n) {
+    // File contents are data, even when they contain words from the UI dictionary.
+    if (n.parentElement && n.parentElement.closest('[translate="no"], #fileName, #projectTabs, #tip, #v3dPick, .pins, .row[data-part], .row[data-net], .bomt tbody, .reflist, #card .ref, #card .val.tline')) return;
     if (lang === 'en') { var src = n.__ru != null ? n.__ru : n.nodeValue; if (!CYR.test(src)) return; var t = tr(src); if (t !== n.nodeValue) { n.__ru = src; n.nodeValue = t; } }
     else if (n.__ru != null) { n.nodeValue = n.__ru; n.__ru = null; }
   }

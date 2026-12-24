@@ -69,3 +69,17 @@ for(const ext of [false,true]){
   assert.equal(r.regions.length,1);
   assert.deepEqual(r.regions[0].slice(0,4).map(v=>[v.x,v.y]),inner);
 }
+
+// Unicode properties win regardless of stream order or the machine's locale.
+const mixed = 'Резистор 11 Ом / resistor — Ёж №1';
+const codes = mixed.split('').map(c => c.charCodeAt(0)).join(',');
+function description(fields) {
+  const data = Buffer.from('|SOURCEDESIGNATOR=R1|'+fields+'|','latin1');
+  return P.parseStreams({'Components6/Data':()=>block(data),'Pads6/Data':()=>pad(0)}).parts[0].desc;
+}
+const utf = '%UTF8%SOURCEDESCRIPTION='+Buffer.from(mixed).toString('latin1');
+assert.equal(description('UNICODE__SOURCEDESCRIPTION='+codes+'|SOURCEDESCRIPTION=???'),mixed);
+assert.equal(description(utf+'|SOURCEDESCRIPTION=???'),mixed);
+assert.equal(description('SOURCEDESCRIPTION='+Buffer.from('d0e5e7e8f1f2eef0','hex').toString('latin1')),'Резистор');
+assert.equal(description('SOURCEDESCRIPTION=Capacitor 1 µF|UNICODE__SOURCEDESCRIPTION=bad'),'Capacitor 1 µF');
+assert.equal(BV.parseAscii(ascii.replace('SOURCEDESIGNATOR=C129','SOURCEDESIGNATOR=C129|UNICODE__SOURCEDESCRIPTION='+codes)).parts[0].desc,mixed);

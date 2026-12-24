@@ -66,18 +66,40 @@ var PCBDOC = (function () {
 
   /* ---- record helpers ---- */
   function latin1(u8, a, b) { var s = ''; for (var i = a; i < b; i++) s += String.fromCharCode(u8[i]); return s; }
-  function props(str) {
-    var o = {};
-    str.split('|').forEach(function (p) {
-      var k = p.indexOf('='); if (k <= 0) return;
-      var key = p.slice(0, k).toUpperCase(), val = p.slice(k + 1);
-      if (key.indexOf('%UTF8%') === 0) {
-        key = key.slice(6);
-        try { var b = new Uint8Array(val.length); for (var i = 0; i < val.length; i++) b[i] = val.charCodeAt(i) & 255; val = new TextDecoder('utf-8').decode(b); } catch (e) {}
-      }
-      o[key] = val;
+  // Altium can store the same property in three encodings, in any order.
+  // Prefer the Unicode copy, then tagged UTF-8, then legacy text.
+  function legacyText(raw, forceUtf8) {
+    if (!/[^\x00-\x7f]/.test(raw)) return raw;
+    var bytes = Uint8Array.from(raw, function (c) { return c.charCodeAt(0); });
+    try { return new TextDecoder('utf-8', { fatal:true }).decode(bytes); }
+    catch (e) {
+      if (forceUtf8) return null;
+      // Keep isolated Western accents, micro signs and engineering symbols.
+      return /[\xc0-\xff\xa8\xb8]{2,}/.test(raw) ? new TextDecoder('windows-1251').decode(bytes) : raw;
+    }
+  }
+  function unicodeProps(o) {
+    Object.keys(o).forEach(function (key) {
+      if (!key.startsWith('UNICODE__') || key.length === 9) return;
+      var codes = o[key].split(',');
+      if (codes[codes.length - 1].trim() === '') codes.pop();
+      if (!codes.length || !codes.every(function (n) { return /^\s*\d{1,7}\s*$/.test(n) && +n <= 0x10ffff; })) return;
+      var value = codes.map(function (n) { return String.fromCodePoint(+n); }).join('').replace(/\0+$/, '');
+      if (value) o[key.slice(9)] = value;
     });
     return o;
+  }
+  function props(str) {
+    var o = Object.create(null), utf = Object.create(null);
+    str.split('|').forEach(function (p) {
+      var k = p.indexOf('='); if (k <= 0) return;
+      var key = p.slice(0,k).toUpperCase(), val = p.slice(k+1);
+      if (key.indexOf('%UTF8%') === 0) {
+        var text = legacyText(val,true);
+        if (text != null) utf[key.slice(6)] = text;
+      } else o[key] = legacyText(val,false);
+    });
+    return unicodeProps(Object.assign(o,utf));
   }
   function propRecords(u8) {
     var out = [], pos = 0, dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
@@ -165,7 +187,7 @@ var PCBDOC = (function () {
         var p2 = s1 + l1; if (p2 + 4 > txtData.length) break;
         var l2 = tdv.getUint32(p2, true), s2 = p2 + 4, text = '';
         if (ws[wi] != null) text = ws[wi];
-        else if (l2 > 0) { var sl = txtData[s2]; text = latin1(txtData, s2 + 1, Math.min(s2 + 1 + sl, s2 + l2)); }
+        else if (l2 > 0) { var sl = txtData[s2]; text = legacyText(latin1(txtData, s2 + 1, Math.min(s2 + 1 + sl, s2 + l2))); }
         if (l1 >= 123 && txtData[s1 + 41] && comp !== NONE16 && /^[^\s.=]+\d+[a-z]*$/i.test(text.trim())) labels[comp] = text.trim();
         if (isComment && comp !== NONE16 && text && text.charAt(0) !== '.' && text.charAt(0) !== '=') values[comp] = text.replace(/\r?\n/g, ' ').trim();
         tp = s2 + l2;
@@ -207,7 +229,7 @@ var PCBDOC = (function () {
       }
       var npth = false;
       if (!(w > 0 && h > 0)) { if (hole > 0) { w = h = hole; sh = 'c'; npth = true; } else w = h = Math.max(4, Math.min(sx, sy)); } // a bare hole: drawn as the hole itself
-      parts[key].pins.push({ x: x, y: y, name: name.trim(), net: nn ? nn.trim().replace(/\s+/g, '_') : 'UNCONNECTED', r: Math.max(2, Math.min(w, h) / 2),
+      parts[key].pins.push({ x: x, y: y, name: legacyText(name.trim()), net: nn ? nn.trim().replace(/\s+/g, '_') : 'UNCONNECTED', r: Math.max(2, Math.min(w, h) / 2),
                              w: w, h: h, rot: isFinite(rot) ? rot : 0, sh: sh, cr: cr, hole: hole > 0 ? hole : 0, npth: npth || undefined });
     }
     // names: a footprint placed without a designator is "no designator"; a repeated designator stays on the copy that is wired from the schematic,
@@ -230,16 +252,16 @@ var PCBDOC = (function () {
     try { bodies3d(get, parts); } catch (e) {}
     var list = order.map(function (k) { return parts[k]; });
     var withVal = list.filter(function (p) { return p.value; }).length;
-    var edgeArcs = [], edgeSegs = [];
+    var guides = [], edgeArcs = [], edgeSegs = [];
     try {
       var eachRec = function (name, type, fn) { var d = get(name); if (!d) return; var dv = new DataView(d.buffer, d.byteOffset, d.byteLength), p = 0;
-        while (p + 5 <= d.length && d[p] === type) { var len = dv.getUint32(p + 1, true), s = p + 5; if (s + len > d.length) break; var l = d[s]; if (l >= 56 && l <= 72 && dv.getUint16(s + 7, true) === NONE16) fn(l, dv, s); p = s + len; } };
+        while (p + 5 <= d.length && d[p] === type) { var len = dv.getUint32(p + 1, true), s = p + 5; if (s + len > d.length) break; var l = d[s]; if (((l >= 56 && l <= 72) || (type === 4 && (l === 33 || l === 34))) && dv.getUint16(s + 7, true) === NONE16) fn(l, dv, s); p = s + len; } };
       eachRec('Arcs6/Data', 1, function (l, dv, s) { edgeArcs.push([l, dv.getInt32(s + 13, true) * U, dv.getInt32(s + 17, true) * U, dv.getInt32(s + 21, true) * U, dv.getFloat64(s + 25, true), dv.getFloat64(s + 33, true)]); });
-      eachRec('Tracks6/Data', 4, function (l, dv, s) { edgeSegs.push([l, dv.getInt32(s + 13, true) * U, dv.getInt32(s + 17, true) * U, dv.getInt32(s + 21, true) * U, dv.getInt32(s + 25, true) * U]); });
+      eachRec('Tracks6/Data', 4, function (l, dv, s) { (l < 56 ? guides : edgeSegs).push([l, dv.getInt32(s + 13, true) * U, dv.getInt32(s + 17, true) * U, dv.getInt32(s + 21, true) * U, dv.getInt32(s + 25, true) * U]); });
     } catch (e) {}
     var regions = boardRegions(get('ShapeBasedRegions6/Data'), true);
     if (!regions.length) regions = boardRegions(get('Regions6/Data'), false);
-    return { regions: regions, parts: list, board: board, nPads: nPads, holes: holes, edgeArcs: edgeArcs, edgeSegs: edgeSegs,
+    return { guides: guides, regions: regions, parts: list, board: board, nPads: nPads, holes: holes, edgeArcs: edgeArcs, edgeSegs: edgeSegs,
              info: comps.length + ' компонентов, ' + nPads + ' падов, ' + nets.length + ' цепей' + (withVal ? ', номиналы у ' + withVal : '') };
   }
   function mil(v) { var m = /^(-?[\d.eE+-]+)\s*(mil|mm)?$/.exec(String(v || '').trim()); if (!m) return 0; return +m[1] * (m[2] === 'mm' ? 1 / 0.0254 : 1); }
@@ -266,6 +288,6 @@ var PCBDOC = (function () {
       (part.bodies = part.bodies || []).push(b);
     }
   }
-  return { parseStreams: parseStreams, placedRef: placedRef, isCfb: isCfb, readCfb: readCfb, parse: parse };
+  return { unicodeProps: unicodeProps, parseStreams: parseStreams, placedRef: placedRef, isCfb: isCfb, readCfb: readCfb, parse: parse };
 })();
 if (typeof module !== 'undefined') module.exports = PCBDOC;

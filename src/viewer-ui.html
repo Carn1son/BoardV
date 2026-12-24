@@ -11,9 +11,9 @@
   --board: #3a3e3d; --edge: #8d9491; --silk: #cfd8d3; --pin: #f4f6f5; --gnd: #9aa19e; --nc: #141615;
   --botpart: #7fa9e8; --sel: #ffd60a; --selpart: #ffffff; --grp: #ffffff; --grpb: #ffffff; --hlw: #ffffff; --hlk: #000000; --pwr: #6d0f14; --dim: #5a605e; --refc: #ffffff; --canvas: #1b1d1c; --outline: #d4d8d6; --valc: #e6ebe8; --board2: #173a2c; --partfill: #cfd8d3; --selhere: #ffffff; --selfar: #ffffff;
   --ui-grp: var(--grp); --ui-sel: var(--sel); --ui-pin: var(--pin); --ui-refc: var(--refc); --ui-bot: var(--botpart);
-  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, "Segoe UI", Arial, sans-serif;
   --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --f-mono: "IBM Plex Mono", ui-monospace, Consolas, "DejaVu Sans Mono", monospace;
 }
 html[data-ui=light] { color-scheme: light; --bg: #e9edeb; --panel: #ffffff; --panel2: #f2f4f3; --fg: #18201c; --muted: #5b6862; --line: #d2d9d5; --accent: #e07b00; --accent-fg: #ffffff;
   --ui-grp: #18201c; --ui-sel: #9a6f00; --ui-pin: #18201c; --ui-refc: #18201c; --ui-bot: #2f63b8; }
@@ -267,7 +267,7 @@ kbd { font-family: var(--f-mono); font-size: 11px; border: 1px solid var(--line)
 .stage { position: relative; min-width: 0; min-height: 0; background: var(--bg); touch-action: none; }
 canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
 canvas.drag { cursor: grabbing; }
-.tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 5px 8px; font-family: var(--f-mono); font-size: 12px; white-space: nowrap; transform: translate(14px, 14px); box-shadow: 0 6px 18px rgb(0 0 0 / .45); }
+.tip { position: fixed; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 5px 8px; font-family: var(--f-mono); font-size: 12px; z-index: 7; max-width:calc(100vw - 20px); white-space:normal; overflow-wrap:anywhere; box-sizing:border-box; box-shadow: 0 6px 18px rgb(0 0 0 / .45); }
 .tip em { font-style: normal; color: var(--accent); }
 .status { height: 26px; box-sizing: border-box; overflow: hidden; white-space: nowrap; align-items: center; display: flex; flex-wrap: nowrap; gap: 4px 18px; padding-block: 5px; padding-inline: 16px; border-top: 1px solid var(--line); background: var(--panel); font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .status b { color: var(--fg); font-weight: 500; }
@@ -488,13 +488,63 @@ html.mobile .cp-sv { height: 210px; }
 * { -webkit-tap-highlight-color: transparent; }
 button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focus:not(:focus-visible), [tabindex]:focus:not(:focus-visible) { outline: none; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* Project strip and the two docking targets */
+#projects { display:flex; height:38px; padding:0 8px; align-items:center; gap:6px; background:var(--panel); border-bottom:1px solid var(--line); box-sizing:border-box }
+#projectTabs { display:flex; gap:4px; flex:1; min-width:0; overflow-x:auto; scrollbar-width:thin }
+.project { display:flex; align-items:center; background:var(--panel2); border-radius:5px; color:var(--muted); border:1px solid transparent; flex:none }
+.project.shown { border-color:var(--line); color:var(--fg) }
+.project.current { color:var(--accent); border-color:var(--accent) }
+.project button,#projects>.dock { border:0; color:inherit; background:none; font:inherit; cursor:pointer; padding:4px 8px; height:28px; border-radius:4px }
+.project button:first-child { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:clamp(110px,20vw,305px); touch-action:none; cursor:grab; user-select:none }
+.project button:hover,#projects>.dock:hover { background:var(--line); color:var(--fg) }
+#projects>.dock { font-size:19px; line-height:18px; padding:3px 6px }
+#desk { display:grid; width:100%; height:100%; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); position:relative }
+#projects:not([hidden]) + #desk { height:calc(100% - 38px) }
+#desk[data-axis=x] { grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px; background:var(--line) }
+#desk[data-axis=y] { grid-template-rows:repeat(2,minmax(0,1fr)); gap:3px; background:var(--line) }
+#desk>.app,#desk>iframe { width:100%; height:100%; min-width:0; min-height:0; border:none; box-sizing:border-box; background:var(--bg) }
+#dockHint { position:absolute; z-index:99; pointer-events:none; border:2px solid var(--accent); background:color-mix(in srgb,var(--accent) 18%,transparent); box-sizing:border-box; border-radius:6px }
+#cv:focus { outline:none }
+#open.add { background:var(--line); border-color:var(--line); color:var(--fg) }
+#routs[aria-pressed=true] { border-color:var(--accent); color:var(--accent) }
+#open.add:hover { border-color:var(--accent) }
+#desk[data-axis]>.app { isolation:isolate }
+html.paired .top { gap:4px; padding:5px 8px }
+html.paired .btn { padding-inline:7px }
+html.paired .sideseg button { padding-inline:6px }
+html.paired .brand,html.paired #fileName { display:none }
+html.paired:not(.mobile) .main { position:relative; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) }
+html.paired:not(.mobile) .main .stage { grid-area:1/1; height:auto }
+html.paired:not(.mobile) .main .split { display:none }
+html.paired:not(.mobile) .main :is(.side,.rpanel) { position:absolute; top:0; bottom:0; width:min(380px,90%); z-index:3; background:var(--panel) }
+html.paired:not(.mobile) .main .rpanel { right:0 }
+html.paired:not(.mobile) .main .side { left:0; display:none }
+html.paired:not(.mobile) .main.inspect .side { display:grid }
+html.paired:not(.mobile) #inspect { display:inline-flex }
+#inspect { display:none }
+html.paired body { overflow:hidden }
+html.paired .top { flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin }
+html.paired .top>* { flex-shrink:0 }
+@media (max-width:760px) {
+  html:not(.paired):not(.mobile) #desk>.app { height:auto; min-height:100%; overflow:auto }
+  #projects { gap:2px; padding:0 3px }
+}
 </style>
 
+<div id="projects" hidden>
+  <div id="projectTabs" role="tablist" aria-label="Проекты"></div>
+  <button class="dock" id="splitX" title="Слева и справа" aria-label="Слева и справа">◫</button>
+  <button class="dock" id="splitY" title="Сверху и снизу" aria-label="Сверху и снизу" style="transform:rotate(90deg)">◫</button>
+  <button class="dock" id="joinViews" title="Один проект" aria-label="Один проект">□</button>
+</div>
+<div id="desk"><div id="dockHint" hidden></div>
 <div class="app">
   <div class="top">
     <div class="brand"><i class="logo" aria-hidden="true"></i>BoardV</div>
     <button class="btn mbtn" id="mmenu" type="button" aria-expanded="false" aria-label="Поиск и BOM"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:19px;height:19px"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button>
     <button class="btn primary" id="open" type="button">Открыть файлы</button>
+    <button class="btn" id="inspect" title="Поиск">⌕</button>
+    <button class="btn" id="routs" aria-pressed="false" title="Восстановить прорези по перфорации" hidden>Прорези</button>
     <input type="file" id="file" multiple hidden>
     <button class="btn" id="bomToggle" type="button" aria-pressed="true" title="Показать или скрыть BOM справа">BOM</button>
     <div class="sideseg" id="sideSeg" role="group" aria-label="Сторона платы"><button type="button" data-sd="top" aria-pressed="true" title="Верхняя сторона"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="5" width="16" height="6" rx="1.5" fill="currentColor" fill-opacity=".45"/><rect x="4" y="13" width="16" height="6" rx="1.5"/></svg><span>Верх</span></button><button type="button" data-sd="bottom" aria-pressed="false" title="Нижняя сторона (зеркально)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="5" width="16" height="6" rx="1.5"/><rect x="4" y="13" width="16" height="6" rx="1.5" fill="currentColor" fill-opacity=".45"/></svg><span>Низ</span></button><button type="button" data-sd="both" aria-pressed="false" title="Обе стороны"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="5" width="16" height="6" rx="1.5" fill="currentColor" fill-opacity=".45"/><rect x="4" y="13" width="16" height="6" rx="1.5" fill="currentColor" fill-opacity=".45"/></svg><span>Обе</span></button></div>
@@ -527,7 +577,7 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
     </aside>
     <div class="split" id="splitL" role="separator" aria-orientation="vertical" aria-label="Ширина левой панели" tabindex="0" title="Потяните, чтобы изменить ширину. Двойной клик — по умолчанию"></div>
     <div class="stage" id="stage">
-      <canvas id="cv" aria-label="Плата"></canvas>
+      <canvas tabindex="-1" id="cv" aria-label="Плата"></canvas>
       <div class="empty" id="empty" role="button" tabindex="0" aria-label="Открыть файл платы">
         <div class="in">
           <i class="logo" aria-hidden="true"></i>
@@ -539,13 +589,13 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
       </div>
       <div class="v3d" id="v3d" hidden>
         <span class="v3dst" id="v3dSt"></span>
-        <div class="v3dpick" id="v3dPick" hidden></div>
+        <div translate="no" class="v3dpick" id="v3dPick" hidden></div>
       </div>
       <div class="vsw" id="vsw" role="group" aria-label="Вид платы" hidden>
         <button type="button" data-vw="2d" aria-pressed="true" aria-label="2D-вид"><svg viewBox="0 0 28 20" aria-hidden="true"><rect x="3" y="3" width="22" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="7" y="7" width="6" height="6" rx="1" fill="currentColor"/><circle cx="18" cy="8" r="1.4" fill="currentColor"/><circle cx="21" cy="8" r="1.4" fill="currentColor"/><circle cx="18" cy="12" r="1.4" fill="currentColor"/><circle cx="21" cy="12" r="1.4" fill="currentColor"/></svg></button>
         <button type="button" data-vw="3d" aria-pressed="false" aria-label="3D-вид"><svg viewBox="0 0 28 20" aria-hidden="true"><path d="M2 11.5 L14 5 L26 11.5 L14 18 Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M2 11.5 V13.5 L14 20 L26 13.5 V11.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" opacity=".7"/><path d="M8.5 10.2 L13 7.8 L16.5 9.7 L12 12.1 Z" fill="currentColor"/><path d="M12 12.1 V10.4 M16.5 9.7 V8" stroke="currentColor" stroke-width="1.2"/><circle cx="18.5" cy="12.6" r="1.2" fill="currentColor"/><circle cx="21" cy="11.3" r="1.2" fill="currentColor"/></svg></button>
       </div>
-      <div class="tip" id="tip" hidden></div>
+
       <div class="toast" id="toast" role="alert" hidden></div>
       <div class="updbar" id="updBar" role="status" hidden></div>
     </div>
@@ -585,6 +635,8 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
   </div>
   <div class="status" id="status"><span>Файл не открыт</span></div>
 </div>
+</div>
+<div class="tip" id="tip" hidden></div>
 <div class="ctxmenu" id="ctxMenu" role="menu" hidden></div>
 <div class="ttoast" id="ttoast" role="status" aria-live="polite"></div>
 <div class="cpick" id="cpick" hidden><div class="cp-card" role="dialog" aria-modal="true" aria-labelledby="cpTtl">
@@ -621,8 +673,8 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
 </div>
 <div class="dropmask" id="mask" hidden><div class="dm"><i class="logo" aria-hidden="true"></i><b>Отпустите файл, чтобы открыть</b><div class="fmts"><span>.PcbDoc</span><span>.brd</span><span>.bdv</span><span>.bvr</span><span>.cad</span><span>.kicad_pcb</span><span>.zip</span></div></div></div>
 
-<script src="build-info.js"></script>
-<script src="BoardV-config.js"></script>
+<script src="build-info.js?v=__VLABEL__"></script>
+<script src="BoardV-config.js?v=__VLABEL__"></script>
 <script>
 /*CORE*/
 </script>
@@ -630,6 +682,9 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
+  var embedded = !!(window.frameElement && window.frameElement.dataset.boardPane);
+  // Snapshot before any board data, menus or user text are inserted.
+  var paneHTML = embedded ? '' : '<!doctype html>' + document.documentElement.outerHTML;
   // Phone mode only on phones: mobile browser UA, or a touch-only device with a small screen. Window width alone never switches it.
   var IS_PHONE = (function () {
     var ua = navigator.userAgent || '';
@@ -639,7 +694,12 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
   })();
   var LANG = 'ru'; // interface language: saved choice, else the device language
   try { LANG = localStorage.getItem('bvr-lang') || (/^ru|^uk|^be|^kk/i.test(navigator.language || '') ? 'ru' : 'en'); } catch (e) {}
-  function setLang(l) { LANG = l === 'en' ? 'en' : 'ru'; try { localStorage.setItem('bvr-lang', LANG); } catch (e) {} I18N.set(LANG); }
+  function setLang(l) {
+    LANG = l === 'en' ? 'en' : 'ru';
+    I18N.set(LANG);
+    if ($('langSel')) { $('langSel').value = LANG; xselSync(); }
+    fileButton(!!M);
+  }
   var UI = 'dark'; try { UI = localStorage.getItem('bvr-ui') === 'light' ? 'light' : 'dark'; } catch (e) {}
   var ICON_MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a.6.6 0 0 0-.8-.7A9.6 9.6 0 1 0 21.2 15.4a.6.6 0 0 0-.7-.8z"/></svg>';
   var ICON_SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.6" fill="currentColor"/><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 1.8v2.4M12 19.8v2.4M1.8 12h2.4M19.8 12h2.4M4.8 4.8l1.7 1.7M17.5 17.5l1.7 1.7M4.8 19.2l1.7-1.7M17.5 6.5l1.7-1.7"/></g></svg>';
@@ -802,30 +862,38 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
 
   /* ---------- loading ---------- */
   function decode(u8) {
+    if (u8[0] === 255 && u8[1] === 254) return new TextDecoder('utf-16le').decode(u8);
+    if (u8[0] === 254 && u8[1] === 255) return new TextDecoder('utf-16be').decode(u8);
     var t = new TextDecoder('utf-8').decode(u8);
     if (t.indexOf(String.fromCharCode(0xFFFD)) >= 0) { try { t = new TextDecoder('windows-1251').decode(u8); } catch (e) {} }
     return t;
   }
   function isZip(u8) { return u8.length > 4 && u8[0] === 0x50 && u8[1] === 0x4b && u8[2] === 3 && u8[3] === 4; }
   function rawItem(name, u8, from) { // encrypted and binary boardviews are recognised by their bytes first
+    if (PCBDOC.isCfb(u8)) return { name: name, bin: u8, type: "pcbdoc" };
     var sn = FMT.sniff(u8, name);
     if (sn) return { name: name, from: from, type: sn.error ? 'locked' : sn.type, text: sn.text, bin: sn.bin, error: sn.error, detail: sn.detail };
     return { name: name, from: from, text: decode(u8) };
   }
   function loadFiles(list) {
     var items = [];
-    return Promise.all(Array.prototype.map.call(list, function (f) {
+    return Promise.all(Array.prototype.map.call(list, function (f, i) {
       return f.arrayBuffer().then(function (buf) {
         var u8 = new Uint8Array(buf);
-        if (PCBDOC.isCfb(u8)) { items.push({ name: f.name, bin: u8, type: 'pcbdoc' }); return; }
-        if (isZip(u8)) return BV.unzip(u8).then(function (es) { es.forEach(function (e) { if (e.data && !/\/$/.test(e.name)) items.push(rawItem(e.name.split('/').pop(), e.data, f.name)); }); });
-        items.push(rawItem(f.name, u8));
+        if (PCBDOC.isCfb(u8)) { items[i] = [{ name: f.name, bin: u8, type: 'pcbdoc' }]; return; }
+        if (isZip(u8)) return BV.unzip(u8).then(function (es) { items[i] = es.filter(e => e.data && !/\/$/.test(e.name)).map(e => rawItem(e.name.split('/').pop(), e.data, f.name)); });
+        items[i] = [rawItem(f.name, u8)];
       });
-    })).then(function () { ingest(items); }).catch(function () { unsupported(Array.prototype.map.call(list, function (f) { return f.name; })); });
+    })).then(function () { ingest([].concat.apply([],items)); }).catch(function () { unsupported(Array.prototype.map.call(list, function (f) { return f.name; })); });
   }
   function ingest(items) {
     var by = {};
     items.forEach(function (it) { it.type = it.type || FMT.detect(it.name, it.text) || BV.detect(it.name, it.text); (by[it.type] = by[it.type] || []).push(it); });
+    var boards = items.filter(function (it) { return ['pcbdoc','ascii','brd','bvr','json','ipc356'].includes(it.type); });
+    if (boards.length > 1) {
+      boards.forEach(function (it, i) { ingest([it].concat(i ? [] : items.filter(function (a) { return !boards.includes(a); }))); });
+      return;
+    }
     var unknown = uniq((by['null'] || []).map(function (i) { return i.from || i.name; }));
     var meta = [], metaNames = [];
     (by.pnp || []).forEach(function (i) { try { var r = BV.parsePnp(i.text); meta.push(r); metaNames.push(i.name); } catch (e) {} });
@@ -833,7 +901,7 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
     var model = null, used = [], pinNames = true;
     try {
       if (by.json) { model = BV.readJson(by.json[0].text); used.push(by.json[0].name); }
-      else if (by.pcbdoc) { var pb = BV.build({ pins: BV.parsePcbDoc(by.pcbdoc[0].bin) }); model = BV.finalize(pb.parts, pb.outline); model.holes = pb.holes; model.cutouts = pb.cutouts; model.cutPaths = pb.cutPaths; used.push(by.pcbdoc[0].name); }
+      else if (by.pcbdoc) { var pb = BV.build({ pins: BV.parsePcbDoc(by.pcbdoc[0].bin) }); model = BV.finalize(pb.parts, pb.outline); model.panel = pb.panel; model.holes = pb.holes; model.cutouts = pb.cutouts; model.cutPaths = pb.cutPaths; used.push(by.pcbdoc[0].name); }
       else if (by.bvr) { model = BV.readBvr(by.bvr[0].text); used.push(by.bvr[0].name); }
       else if (FMT.TYPES.some(function (t) { return by[t]; })) { var ft = FMT.TYPES.filter(function (t) { return by[t]; })[0]; model = FMT.read(ft, by[ft][0]); used.push(by[ft][0].name); pinNames = !/^(brd2|cst)$/.test(ft); }
       else if (by.ascpins) { model = FMT.readAsc(items); used = items.filter(function (i) { return /^asc/.test(i.type); }).map(function (i) { return i.name; }); }
@@ -858,9 +926,25 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
       refreshAll(false); return;
     }
     meta.forEach(function (m) { BV.applyMeta(model.parts, m.comps); });
-    setModel(model, { files: used.concat(metaNames), valuesFrom: metaNames.join(', ') || (by.json || by.ascii || by.pcbdoc ? 'из файла платы' : ''), pinNames: pinNames });
+    workspace.add(model, { files: used.concat(metaNames), valuesFrom: metaNames.join(', ') || (by.json || by.ascii || by.pcbdoc ? 'из файла платы' : ''), pinNames: pinNames });
+  }
+  $('routs').onclick = function () {
+    if (!M || !M.panel) return;
+    var on = this.getAttribute('aria-pressed') !== 'true', was3d = !!V3;
+    this.setAttribute('aria-pressed',String(on));
+    var old = M.outline; M.outline = M.panel.outline; M.panel.outline = old;
+    old = M.cutPaths; M.cutPaths = M.panel.paths; M.panel.paths = old;
+    if (was3d) { close3d(); open3d(); } else req();
+  };
+  function fileButton(loaded) {
+    var b = $('open'), name = loaded ? 'Добавить файл' : 'Открыть файлы';
+    b.classList.toggle('primary', !loaded); b.classList.toggle('add', loaded);
+    if (!IS_PHONE) b.textContent = I18N.tr(name);
+    b.setAttribute('aria-label', I18N.tr(name)); b.title = I18N.tr(name);
   }
   function setModel(model, info) {
+    fileButton(true);
+    $('routs').hidden = !model.panel; $('routs').setAttribute('aria-pressed','false');
     M = model; src = info; PART_OK = {}; setShared(!!info.shared); if (typeof LINK !== 'undefined' && LINK && !LINK.scan) dropLink();
     S.part = S.net = S.group = null; hover = null; $('tip').hidden = true; $('toast').hidden = true;
     refreshAll(true);
@@ -1049,6 +1133,7 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
     ctx.beginPath();
     M.outline.forEach(function (q, i) { var s = w2s(q[0], q[1]); bx0 = Math.min(bx0, s[0]); bx1 = Math.max(bx1, s[0]); by0 = Math.min(by0, s[1]); by1 = Math.max(by1, s[1]); i ? ctx.lineTo(s[0], s[1]) : ctx.moveTo(s[0], s[1]); });
     ctx.closePath();
+    (M.holes || []).forEach(function (h) { var s = w2s(h[0], h[1]), r = h[2] * V.k / 2; ctx.moveTo(s[0] + r, s[1]); ctx.arc(s[0], s[1], r, 0, 2 * Math.PI); ctx.closePath(); });
     (M.cutPaths || []).forEach(function (path) {
       path.forEach(function (q, i) { var pt = w2s(q[0], q[1]); i ? ctx.lineTo(pt[0], pt[1]) : ctx.moveTo(pt[0], pt[1]); });
       ctx.closePath();
@@ -1326,7 +1411,7 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
       h += '<div class="eyebrow">Деталь</div><div class="ref">' + esc(p.ref) + '</div>';
       if (p.value) h += '<div class="val tline">' + esc(p.value) + tools(p.value, true) + '</div>';
       h += '<div class="chips"><span class="chip ' + (p.bottom ? 'b' : 't') + '">' + (p.bottom ? 'низ' : 'верх') + '</span><span class="chip">' + (p.smd ? 'SMD' : 'выводной') + '</span><span class="chip">' + p.pins.length + ' пин.</span></div>';
-      if (p.footprint || p.desc) h += '<dl class="kv">' + (p.footprint ? '<dt>Корпус</dt><dd>' + esc(p.footprint) + '</dd>' : '') + (p.desc ? '<dt>Описание</dt><dd>' + esc(p.desc) + '</dd>' : '') + '</dl>';
+      if (p.footprint || p.desc) h += '<dl class="kv">' + (p.footprint ? '<dt>Корпус</dt><dd translate="no">' + esc(p.footprint) + '</dd>' : '') + (p.desc ? '<dt>Описание</dt><dd translate="no">' + esc(p.desc) + '</dd>' : '') + '</dl>';
       h += '<table class="pins"><tbody>';
       p.pins.filter(function (q) { return !q.npth; }).sort(function (a, b) { return natCmp(a.name, b.name); }).forEach(function (q) {
         h += '<tr><td>' + esc(q.name) + '</td><td><button type="button" class="netlink ' + netCls(q.net) + '" data-net="' + esc(q.net) + '">' + esc(q.net === 'UNCONNECTED' ? 'N/C' : q.net) + '</button></td></tr>';
@@ -1344,9 +1429,9 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
     if (S.group && groupByKey(S.group)) {
       var g = groupByKey(S.group);
       h += (S.part || S.net ? '<div class="eyebrow" style="margin-top:6px">Позиция BOM</div>' : '<div class="eyebrow">Позиция BOM</div>');
-      h += '<div class="val" style="color:var(--ui-grp);font-size:18px">' + esc(g.value || 'без номинала') + '</div>';
+      h += '<div class="val" style="color:var(--ui-grp);font-size:18px">' + (g.value ? '<span translate="no">' + esc(g.value) + '</span>' : 'без номинала') + '</div>';
       h += '<div class="chips"><span class="chip" style="color:var(--ui-grp)">' + g.parts.length + ' шт.</span>' + (g.top ? '<span class="chip gt">▲ верх ' + g.top + '</span>' : '') + (g.bot ? '<span class="chip gb">▼ низ ' + g.bot + '</span>' : '') + '</div>';
-      if (g.footprint || g.desc) h += '<dl class="kv">' + (g.footprint ? '<dt>Корпус</dt><dd>' + esc(g.footprint) + '</dd>' : '') + (g.desc ? '<dt>Описание</dt><dd>' + esc(g.desc) + '</dd>' : '') + '</dl>';
+      if (g.footprint || g.desc) h += '<dl class="kv">' + (g.footprint ? '<dt>Корпус</dt><dd translate="no">' + esc(g.footprint) + '</dd>' : '') + (g.desc ? '<dt>Описание</dt><dd translate="no">' + esc(g.desc) + '</dd>' : '') + '</dl>';
       h += '<div class="reflist">' + g.parts.map(function (p) { return '<button type="button" class="netlink ' + (p.bottom ? 'gb' : 'gt') + '" data-part=""' + esc(p.ref) + '" title="' + (p.bottom ? 'снизу' : 'сверху') + '">' + esc(p.ref) + '</button>'; }).join('') + '</div>';
     }
     if (!S.part && !S.net && !S.group && S.tab !== 'nets') { // the board summary belongs to the Parts tab
@@ -1405,7 +1490,7 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
     var qp = qpCache.p; return !!(qp && PARTS.match(qp, bomParams(g)).score);
   }
   function partGroup(p) { return bomByKey[(p.value || '').trim() + '\u0001' + (p.footprint || '').trim()]; }
-  function partHit(p, q) { return !q || p.ref.toUpperCase().indexOf(q) >= 0 || p.value.toUpperCase().indexOf(q) >= 0 || p.footprint.toUpperCase().indexOf(q) >= 0 || valEq(q, partGroup(p)) || (partGroup(p) ? scannedHit(partGroup(p), q) : false); }
+  function partHit(p, q) { return !q || p.ref.toUpperCase().indexOf(q) >= 0 || p.value.toUpperCase().indexOf(q) >= 0 || p.footprint.toUpperCase().indexOf(q) >= 0 || (p.desc || '').toUpperCase().indexOf(q) >= 0 || valEq(q, partGroup(p)) || (partGroup(p) ? scannedHit(partGroup(p), q) : false); }
   function scannedHit(g, q) { var mk = PART_OK[g.key], nq = normPN(q); return !!(mk && nq.length >= 1 && mk.pns.some(function (p) { return normPN(p).indexOf(nq) >= 0; })); }
   function bomMatch(g, q) { return !q || scannedHit(g, q) || valEq(q, g) || g.value.toUpperCase().indexOf(q) >= 0 || g.footprint.toUpperCase().indexOf(q) >= 0 || g.desc.toUpperCase().indexOf(q) >= 0 || g.parts.some(function (p) { return p.ref.toUpperCase() === q; }); }
   function xmlEsc(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, ''); }
@@ -1659,7 +1744,7 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
     $('bomToggle').setAttribute('aria-pressed', String(!!LAY.bom && !SETOPEN)); $('setBtn').setAttribute('aria-pressed', String(SETOPEN));
     $('paneBom').hidden = SETOPEN; $('paneSet').hidden = !SETOPEN;
     if (SETOPEN && !$('setBody').firstChild) buildSettings();
-    if (save) try { localStorage.setItem('bvr-layout', JSON.stringify(LAY)); } catch (e) {}
+    if (save && !document.documentElement.classList.contains('paired')) try { localStorage.setItem('bvr-layout', JSON.stringify(LAY)); } catch (e) {}
   }
   function splitter(el, key, sign) {
     var start = null;
@@ -1674,8 +1759,8 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
   }
   splitter($('splitL'), 'lw', 1); splitter($('splitR'), 'rw', -1);
   function setSettings(open) { SETOPEN = !!open; KEYCAP = null; if (SETOPEN) { GROUPS_OPEN = {}; buildSettings(); } applyLayout(false); } // closing brings the BOM back exactly as it was
-  $('bomToggle').onclick = function () { if (SETOPEN) { SETOPEN = false; LAY.bom = true; } else LAY.bom = !LAY.bom; applyLayout(true); };
-  $('setBtn').onclick = function () { if (IS_PHONE) { MSET = !MSET; sheetApply(); return; } setSettings(!SETOPEN); };
+  $('bomToggle').onclick = function () { main.classList.remove('inspect'); if (SETOPEN) { SETOPEN = false; LAY.bom = true; } else LAY.bom = !LAY.bom; applyLayout(true); };
+  $('setBtn').onclick = function () { main.classList.remove('inspect'); if (IS_PHONE) { MSET = !MSET; sheetApply(); return; } setSettings(!SETOPEN); };
   $('setClose').onclick = function () { if (IS_PHONE) { MSET = false; sheetApply(); return; } setSettings(false); $('setBtn').focus(); };
   $('closeProj').onclick = closeProject;
   $('bomClose').onclick = function () { LAY.bom = false; applyLayout(true); $('bomToggle').focus(); };
@@ -1741,7 +1826,7 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
     GROUPS_OPEN[d.dataset.g] = d.open;
   }, true);
   $('setBody').addEventListener('change', function (e) {
-    if (e.target.id === 'langSel') { setLang(e.target.value); return; }
+    if (e.target.id === 'langSel') { workspace.language(e.target.value); return; }
     if (e.target.id !== 'presetSel' || !e.target.value) return;
     var n = e.target.value, pr = PRESETS[n]; CFG = mergeCfg({ colors: keepBg(pr.colors, CFG.colors), fx: themeFx(pr.fx, CFG.fx), nets: CFG.nets, keys: CFG.keys }); CFG.preset = n; CFG.base = n;
     changed('тема «' + n + '» (не сохранено в файл)', true); buildSettings();
@@ -1895,7 +1980,7 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
     if (e.target.id !== 'updAuto') return;
     UPD.auto = e.target.checked; try { localStorage.setItem('bvr-autoupd', UPD.auto ? '1' : '0'); } catch (x) {}
   });
-  if (CAN_UPDATE && UPD.auto) setTimeout(function () { checkUpdates(true); }, 4000);
+  if (!embedded && CAN_UPDATE && UPD.auto) setTimeout(function () { checkUpdates(true); }, 4000);
   if (BUILD && BUILD.label) $('verLine').textContent = 'Версия ' + BUILD.label + ' · ' + BUILD.day;
 
   /* ---------- board on a phone: the PC shows a one-time QR, the phone gets an encrypted, view-only copy ----------
@@ -2185,7 +2270,7 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
         }
         var m = BV.readJson(txt);
         closeScanner();
-        setModel(m, { files: [(m.title || 'плата') + ' — с компьютера'], valuesFrom: 'из файла платы', pinNames: true, shared: true });
+        workspace.add(m, { files: [(m.title || 'плата') + ' — с компьютера'], valuesFrom: 'из файла платы', pinNames: true, shared: true });
         if (link) { if (LINK) dropLink(); LINK = { base: link.base, id: link.id, key: key }; pingFails = 0; startPing(); nativeLink(link.base + '/bye?id=' + link.id); updPartScan(); }
         flash('Плата с компьютера: только просмотр');
       }).catch(function () { scanView('error', 'Не удалось открыть плату', 'Данные не расшифровались. Покажите на компьютере новый код.'); });
@@ -2411,14 +2496,14 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
   })();
 
   /* ---------- files opened from the system (double-click, "Open with") ---------- */
-  if ('launchQueue' in window && window.launchQueue.setConsumer) {
+  if (!embedded && 'launchQueue' in window && window.launchQueue.setConsumer) {
     window.launchQueue.setConsumer(function (lp) {
       if (!lp || !lp.files || !lp.files.length) return;
-      Promise.all(lp.files.map(function (h) { return h.getFile(); })).then(function (fs) { loadFiles(fs); });
+      Promise.all(lp.files.map(function (h) { return h.getFile(); })).then(function (fs) { workspace.receive(fs); });
     });
   }
-  if (window.bvDesktop) {
-    window.bvDesktop.onOpenFiles(function (list) { loadFiles(list.map(function (f) { return new File([f.data], f.name); })); });
+  if (!embedded && window.bvDesktop) {
+    window.bvDesktop.onOpenFiles(function (list) { workspace.receive(list.map(function (f) { return new File([f.data], f.name); })); });
     window.bvDesktop.ready();
   }
 
@@ -2512,7 +2597,7 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
 
   /* ---------- interaction ---------- */
   function resize() {
-    var r = $('stage').getBoundingClientRect(); dpr = wantDpr();
+    var r = $('stage').getBoundingClientRect(); if (!r.width || !r.height) return; dpr = wantDpr();
     var first = !W, w0 = W, h0 = H; W = Math.max(1, r.width); H = Math.max(1, r.height);
     if (!first && (W !== w0 || H !== h0)) { if (M && FX.autoFit) fit(); else { V.cx += (W - w0) / 2; V.cy += (H - h0) / 2; } }
     var pw = Math.round(W * dpr), ph = Math.round(H * dpr);
@@ -2546,9 +2631,12 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
       hover = h;
       var tip = $('tip');
       if (h) {
-        tip.hidden = false; tip.style.left = mx + 'px'; tip.style.top = my + 'px';
+        tip.hidden = false;
         tip.innerHTML = h.pin ? esc(h.part.ref) + '.' + esc(h.pin.name) + ' · <em>' + esc(h.pin.net === 'UNCONNECTED' ? 'N/C' : h.pin.net) + '</em>'
                               : esc(h.part.ref) + (h.part.value ? ' · <em>' + esc(h.part.value) + '</em>' : '') + (h.part.footprint ? ' · ' + esc(h.part.footprint) : '');
+        var tw = tip.offsetWidth, th = tip.offsetHeight;
+        tip.style.left = Math.max(6, e.clientX + 14 + tw < innerWidth - 6 ? e.clientX + 14 : e.clientX - tw - 14) + 'px';
+        tip.style.top = Math.max(6, e.clientY + 14 + th < innerHeight - 6 ? e.clientY + 14 : e.clientY - th - 14) + 'px';
       } else tip.hidden = true;
       if (changed) req();
     }
@@ -2588,7 +2676,7 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
   $('rot').onclick = function () { rotate(false); }; $('rotL').onclick = function () { rotate(true); };
   $('fit').onclick = function () { fit(); req(); };
   function runAction(a) {
-    if (a === 'search') { if (IS_PHONE) openSheet('info'); $('q').focus(); $('q').select(); }
+    if (a === 'search') { if (!IS_PHONE && document.documentElement.classList.contains('paired') && !main.classList.contains('inspect')) $('inspect').click(); if (IS_PHONE) openSheet('info'); $('q').focus(); $('q').select(); }
     else if (a === 'flip') setSide(V.side === 'top' ? 'bottom' : 'top');
     else if (a === 'top' || a === 'bottom' || a === 'both') setSide(a);
     else if (a === 'cycle') cycleSide();
@@ -2608,6 +2696,7 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
   }
   function actionFor(combo) { for (var i = 0; i < ACTIONS.length; i++) if ((CFG.keys[ACTIONS[i][0]] || []).indexOf(combo) >= 0) return ACTIONS[i][0]; return null; }
   document.addEventListener('keydown', function (e) {
+    if (document.querySelector('.app').hidden) return;
     if (KEYCAP) { // assigning a key in the settings
       if (/^(Shift|Control|Alt|Meta|OS)(Left|Right)?$/.test(e.code) || e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta') return;
       e.preventDefault(); e.stopPropagation();
@@ -2639,13 +2728,14 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
   window.addEventListener('dragenter', function (e) { if (!hasFiles(e)) return; e.preventDefault(); depth++; $('mask').hidden = false; });
   window.addEventListener('dragleave', function (e) { if (!hasFiles(e)) return; e.preventDefault(); if (--depth <= 0) { depth = 0; $('mask').hidden = true; } });
   window.addEventListener('dragover', function (e) { e.preventDefault(); });
-  window.addEventListener('drop', function (e) { e.preventDefault(); depth = 0; $('mask').hidden = true; if (e.dataTransfer.files.length) loadFiles(e.dataTransfer.files); });
+  window.addEventListener('drop', function (e) { e.preventDefault(); depth = 0; $('mask').hidden = true; if (e.dataTransfer.files.length) (embedded ? loadFiles : workspace.receive)(e.dataTransfer.files); });
 
-  function closeProject() { // back to the empty field, on the PC and on the phone
+  function clearBoard() { // back to the empty field, on the PC and on the phone
     if (!M) return;
     close3d(); if (window.BV3D) BV3D.reset(); // the 3D view and its memory go with the board
     if (HAS_SHARE && (LINKED || !$('shareDlg').hidden)) stopShare();
     if (LINK && !LINK.scan) dropLink();
+    fileButton(false); $('routs').hidden = true; closeTab = activatePane = null;
     M = null; src = { files: [], valuesFrom: '', pinNames: true }; PART_OK = {}; netIndex = null; bomIndex = null; bomByKey = {};
     S.part = S.net = S.group = null; hover = null; $('tip').hidden = true; $('toast').hidden = true; setShared(false);
     $('q').value = ''; $('bq').value = ''; try { $('file').value = ''; } catch (e) {}
@@ -2667,7 +2757,7 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
   function load3d() {
     if (window.BV3D) return Promise.resolve();
     if (lib3d) return lib3d;
-    lib3d = new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'lib3d.js'; sc.onload = res; sc.onerror = function () { lib3d = null; rej(); }; document.head.appendChild(sc); });
+    lib3d = new Promise(function (res, rej) { var sc = document.createElement('script'); sc.src = 'lib3d.js?v=__VLABEL__'; sc.onload = res; sc.onerror = function () { lib3d = null; rej(); }; document.head.appendChild(sc); });
     return lib3d;
   }
   function v3dPickInfo(p) {
@@ -2698,6 +2788,7 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
 
   // Android back button / swipe: close the topmost thing inside BoardV; false = nothing open, the app may close
   window.bvBack = function () {
+    if (!embedded && workspace && workspace.child()) return workspace.child().bvBack();
     if (!$('v3d').hidden) { close3d(); return true; }
     if (!$('cpick').hidden) { $('cpCancel').click(); return true; }
     if (!$('ctxMenu').hidden) { closeRowMenu(); return true; }
@@ -2735,6 +2826,179 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
   new MutationObserver(function (list) { if (list.some(function (r) { return Array.prototype.some.call(r.addedNodes, function (n) { return n.nodeType === 1 && (n.tagName === 'SELECT' || n.querySelector && n.querySelector('select')); }); })) xselAll(document.body); xselSync(); }).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('change', xselSync, true);
   xselAll(document.body);
+  // Keep a complete viewer per project, including its own event handlers,
+  // camera, search results and 3D renderer. Only the host receives OS opens.
+  function createWorkspace() {
+    var desk = $('desk'), strip = $('projects'), tabs = $('projectTabs'), hint = $('dockHint');
+    var docs = [], active = null, visible = [], axis = '', gesture = null, nextId = 0;
+    function caption(p) {
+      return p.name + (docs.some(function (q) { return q !== p && q.name === p.name; }) ? ' · ' + p.id : '');
+    }
+    function mark() {
+      docs.forEach(function (p) {
+        p.tab.classList.toggle('current', p === active);
+        p.tab.classList.toggle('shown', visible.includes(p));
+        p.tab.firstChild.setAttribute('aria-selected', String(p === active));
+      });
+    }
+    function render() {
+      strip.hidden = !docs.length;
+      if (visible.length === 2) desk.dataset.axis = axis;
+      else desk.removeAttribute('data-axis');
+      $('joinViews').hidden = visible.length !== 2;
+      $('splitX').hidden = $('splitY').hidden = docs.length < 2;
+      document.querySelector('.app').hidden = docs.length > 0 && !visible.some(p => p.node.tagName !== 'IFRAME');
+      docs.forEach(function (p) {
+        var index = visible.indexOf(p);
+        p.node.hidden = index < 0;
+        p.node.style.order = index;
+        p.tab.firstChild.textContent = caption(p);
+        p.tab.firstChild.title = caption(p) + ' — ' + I18N.tr('Перетащите к краю для разделения');
+        if (p.api && index < 0) p.api.hideTip();
+        if (p.api && index >= 0) {
+          var mode = visible.length === 2 ? axis : '';
+          p.api.layout(!!mode, mode !== p.mode); p.mode = mode;
+        }
+      });
+      if (!docs.length) viewer.layout(false);
+      mark();
+      if (active) active.tab.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+    function select(p) {
+      if (!visible.includes(p)) {
+        if (visible.length === 2) visible[visible.indexOf(active)] = p;
+        else visible = [p];
+      }
+      active = p; render();
+      if (p.api) p.api.focus();
+    }
+    function single(p) { active = p; visible = [p]; render(); if (p.api) p.api.focus(); }
+    function dock(p, edge) {
+      var other = active !== p ? active : visible.find(q => q !== p) || docs.find(q => q !== p);
+      if (!other) return;
+      axis = edge === 'left' || edge === 'right' ? 'x' : 'y';
+      visible = edge === 'left' || edge === 'top' ? [p,other] : [other,p];
+      active = p; render(); if (p.api) p.api.focus();
+    }
+    function close(p) {
+      var i = docs.indexOf(p);
+      if (i < 0) return;
+      docs.splice(i,1); p.tab.remove();
+      visible = visible.filter(q => q !== p);
+      if (active === p) active = visible[0] || docs[Math.min(i,docs.length-1)] || null;
+      if (!visible.length && active) visible = [active];
+      if (p.api) p.api.clear();
+      if (p.node.tagName === 'IFRAME') p.node.remove();
+      else viewer.layout(false);
+      render();
+      if (active && active.api) active.api.focus();
+    }
+    function tabFor(p) {
+      var el = document.createElement('div'), pick = document.createElement('button'), x = document.createElement('button');
+      el.className = 'project'; pick.setAttribute('role','tab');
+      x.textContent = '×'; x.setAttribute('aria-label', I18N.tr('Закрыть') + ' ' + p.name);
+      x.onclick = function () { close(p); };
+      pick.onclick = function (e) { if (!e.detail) select(p); };
+      pick.ondblclick = function () { single(p); };
+      pick.onpointerdown = function (e) {
+        if (e.button === 1) { e.preventDefault(); close(p); return; }
+        if (e.button !== 0 || !e.isPrimary) return;
+        pick.setPointerCapture(e.pointerId);
+        gesture = { id:e.pointerId, x:e.clientX, y:e.clientY, item:p };
+      };
+      pick.onpointermove = function (e) {
+        if (!gesture || gesture.id !== e.pointerId || docs.length < 2) return;
+        if (Math.hypot(e.clientX-gesture.x,e.clientY-gesture.y) < 6 && !gesture.moved) return;
+        gesture.moved = true;
+        var box = desk.getBoundingClientRect(), a = (e.clientX-box.left)/box.width, b = (e.clientY-box.top)/box.height;
+        var dist = [a,1-a,b,1-b], near = Math.min.apply(null,dist);
+        gesture.edge = near >= 0 && near < 0.36 ? ['left','right','top','bottom'][dist.indexOf(near)] : '';
+        hint.hidden = !gesture.edge;
+        if (gesture.edge) hint.style.inset = {left:'0 50% 0 0',right:'0 0 0 50%',top:'0 0 50% 0',bottom:'50% 0 0 0'}[gesture.edge];
+      };
+      pick.onpointerup = function (e) {
+        if (!gesture || gesture.id !== e.pointerId) return;
+        var g = gesture; cancel();
+        if (g.edge) dock(p,g.edge); else if (!g.moved) select(p);
+      };
+      pick.onlostpointercapture = pick.onpointercancel = cancel;
+      el.append(pick,x); tabs.append(el); return el;
+    }
+    function cancel() { gesture = null; hint.hidden = true; }
+    document.addEventListener('keydown',function (e) { if (e.key === 'Escape') cancel(); },true);
+    $('splitX').onclick = function () { dock(active,'right'); };
+    $('splitY').onclick = function () { dock(active,'bottom'); };
+    $('joinViews').onclick = function () { single(active); };
+    function add(model,info) {
+      var p = {name:info.files[0],id:++nextId,node:document.querySelector('.app')};
+      if (docs.some(q => q.node === p.node)) {
+        p.node = document.createElement('iframe'); p.node.title = p.name;
+        p.node.dataset.boardPane = '1';
+        p.node.onload = function () {
+          if (!docs.includes(p) || p.api) return;
+          var api = p.node.contentWindow.boardViewer;
+          if (!api) return;
+          p.node.onload = null; mount(api);
+        };
+        p.node.srcdoc = paneHTML;
+      }
+      function mount(api) {
+        p.api = api;
+        if (api !== viewer) api.language(LANG);
+        api.bind(function () { close(p); },function () {
+          if (visible.includes(p) && active !== p) { active = p; mark(); }
+        });
+        api.open(model,info);
+        p.mode = visible.length === 2 && visible.includes(p) ? axis : '';
+        api.layout(!!p.mode,true);
+        if (active === p) api.focus();
+      }
+      docs.push(p); p.tab = tabFor(p);
+      if (p.node.tagName === 'IFRAME') desk.append(p.node);
+      select(p);
+      if (p.node.tagName !== 'IFRAME') mount(viewer);
+    }
+    function language(value) {
+      try { localStorage.setItem('bvr-lang', value); } catch (e) {}
+      setLang(value);
+      docs.forEach(function (p) { if (p.api && p.api !== viewer) p.api.language(value); });
+      render();
+    }
+    return {add:add, language:language, child:function () { return active && active.node.contentWindow; }, receive:function (list) { return (active && active.api || viewer).load(list); }};
+  }
+  var closeTab, activatePane, beforeSplit, pendingFit = false;
+  var viewer = {
+    load:loadFiles, open:setModel, clear:clearBoard, language:setLang,
+    hideTip:function () { $('tip').hidden = true; },
+    bind:function (close,activate) { closeTab = close; activatePane = activate; },
+    focus:function () { window.focus(); cv.focus({preventScroll:true}); },
+    layout:function (paired, fresh) {
+      var root = document.documentElement, changed = paired !== root.classList.contains('paired');
+      if (changed) {
+        if (paired) { beforeSplit = LAY.bom; LAY.bom = false; SETOPEN = false; }
+        else LAY.bom = beforeSplit;
+        root.classList.toggle('paired',paired);
+        main.classList.remove('inspect'); applyLayout(false);
+      }
+      pendingFit = pendingFit || fresh || changed;
+      requestAnimationFrame(function () {
+        if (!$('stage').clientWidth) return;
+        resize();
+        if (pendingFit && M) {
+          fit(); req(); pendingFit = false;
+          if (V3) requestAnimationFrame(function () { if (V3 && $('stage').clientWidth) V3.view('fit'); });
+        }
+      });
+    }
+  };
+  var workspace = embedded ? parent.boardWorkspace : createWorkspace();
+  if (embedded) window.boardViewer = viewer; else window.boardWorkspace = workspace;
+  document.querySelector('.app').addEventListener('pointerdown',function () { if (activatePane) activatePane(); },true);
+  $('inspect').onclick = function () {
+    main.classList.toggle('inspect'); LAY.bom = SETOPEN = false; applyLayout(false);
+  };
+  function closeProject() { if (closeTab && M) closeTab(); }
+
   /* ---------- start ---------- */
   applyCfg(false);
   status(); req(); // empty field until a file is dropped or picked

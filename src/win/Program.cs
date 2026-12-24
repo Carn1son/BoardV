@@ -230,7 +230,7 @@ namespace BoardV
                 cw.NewWindowRequested += (s, e) => { e.Handled = true; External(e.Uri); };
                 cw.NavigationStarting += (s, e) => { if (!e.Uri.StartsWith("https://app.boardv/", StringComparison.OrdinalIgnoreCase)) { e.Cancel = true; External(e.Uri); } };
                 cw.DocumentTitleChanged += (s, e) => { Text = string.IsNullOrEmpty(cw.DocumentTitle) || cw.DocumentTitle.StartsWith("app.boardv") ? "BoardV" : cw.DocumentTitle; };
-                cw.Navigate("https://app.boardv/index.html");
+                cw.Navigate("https://app.boardv/index.html?v=" + Uri.EscapeDataString(Build.Version));
             }
             catch (Exception ex)
             {

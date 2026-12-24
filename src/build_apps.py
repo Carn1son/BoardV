@@ -21,7 +21,7 @@ def lib():
     i18n = open(os.path.join(ROOT, 'i18n.js')).read()
     fmts = open(os.path.join(ROOT, 'formats.js')).read().replace("if (typeof module !== 'undefined') module.exports = FMT;", "")
     parts = open(os.path.join(ROOT, 'parts.js')).read().replace("if (typeof module !== 'undefined') module.exports = PARTS;", "")
-    vendor = ''.join(open(os.path.join(ROOT, 'vendor', f)).read() + '\n' for f in ('qrcode.min.js', 'jsqr.min.js', 'zxing-dm.min.js'))
+    vendor = ''.join(open(os.path.join(ROOT, 'vendor', f)).read() + '\n' for f in ('polygon-clipping.js', 'qrcode.min.js', 'jsqr.min.js', 'zxing-dm.min.js'))
     return pcb + '\n' + core + '\n' + fmts + '\n' + i18n + '\n' + parts + '\n' + vendor
 
 

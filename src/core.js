@@ -47,6 +47,10 @@ var BV = (function () {
       var p = parts[i], k = p.indexOf('=');
       if (k > 0) o[p.slice(0, k).toUpperCase()] = p.slice(k + 1);
     }
+    if (line.includes('UNICODE__')) {
+      var reader = typeof PCBDOC !== 'undefined' ? PCBDOC : require('./pcbdoc.js');
+      return reader.unicodeProps(o);
+    }
     return o;
   }
   function parseAscii(text) {
@@ -441,6 +445,9 @@ var BV = (function () {
     });
     outline = outline.map(function (q) { return [q[0] + dx, q[1] + dy]; });
     var holes = (src.pins && src.pins.holes || []).map(function (h) { return [h[0] + dx, h[1] + dy, h[2]]; }); // 3D: drilled holes move too
+    var panel = src.pins && src.pins.panel;
+    function shift(path) { return path.map(function (q) { return [q[0] + dx, q[1] + dy]; }); }
+    if (panel) panel = { outline: shift(panel.outline), paths: panel.paths.map(shift) };
     var routed = src.outline && src.outline.cutPaths;
     var cutPaths = (routed && routed.length ? routed : (src.pins && src.pins.cutPaths || [])).map(function (path) {
       return path.map(function (q) { return [q[0] + dx, q[1] + dy]; });
@@ -448,7 +455,7 @@ var BV = (function () {
     var cutouts = (routed && routed.length ? [] : (src.pins && src.pins.cutouts || [])).map(function (h) { return [h[0] + dx, h[1] + dy, h[2]]; });
     var nets = {};
     parts.forEach(function (p) { p.pins.forEach(function (q) { nets[q.net] = 1; }); });
-    return { parts: parts, outline: outline, warnings: warnings, holes: holes, cutPaths: cutPaths, cutouts: cutouts, w: x1 - x0 + 20, h: y1 - y0 + 20,
+    return { parts: parts, outline: outline, warnings: warnings, holes: holes, panel: panel, cutPaths: cutPaths, cutouts: cutouts, w: x1 - x0 + 20, h: y1 - y0 + 20,
              nPins: parts.reduce(function (s, p) { return s + p.pins.length; }, 0),
              nNets: Object.keys(nets).filter(function (n) { return n !== 'UNCONNECTED'; }).length };
   }
@@ -619,7 +626,9 @@ var BV = (function () {
       var method = dv.getUint16(off + 10, true), csize = dv.getUint32(off + 20, true);
       var nlen = dv.getUint16(off + 28, true), elen = dv.getUint16(off + 30, true), clen = dv.getUint16(off + 32, true);
       var lho = dv.getUint32(off + 42, true);
-      var name = new TextDecoder().decode(u8.subarray(off + 46, off + 46 + nlen));
+      var rawName = u8.subarray(off + 46, off + 46 + nlen), name;
+      try { name = new TextDecoder('utf-8', {fatal:true}).decode(rawName); }
+      catch (e) { name = new TextDecoder('ibm866').decode(rawName); }
       var dataStart = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
       var data = u8.subarray(dataStart, dataStart + csize);
       jobs.push((function (name, method, data) {
@@ -636,12 +645,89 @@ var BV = (function () {
   }
 
   /* ---------- native Altium .PcbDoc (needs PCBDOC from pcbdoc.js) ---------- */
+  // A panel may describe a routed slot by its two guide lines and round
+  // ends, with the material between facing end caps left as a breakaway tab.
+  // Only infer this where both sides of the tab have rows of drilled holes.
+  function panelRouts(arcs, guides, holes, parts) {
+    var cuts = [];
+    if (!guides.length || holes.length < 6) return cuts;
+    function slot(axis, mid, r, lo, hi) {
+      if (hi < lo) return;
+      var x = axis ? 1 : 0, y = 1 - x;
+      if (parts.some(function (p) { return p.pins.some(function (q) {
+        var u = axis ? q.y : q.x, v = axis ? q.x : q.y;
+        return Math.hypot(u - Math.max(lo, Math.min(hi, u)), v - mid) < r;
+      }); })) return;
+      var ring = [];
+      for (var end = 0; end < 2; end++) for (var i = 0; i <= 24; i++) {
+        var t = Math.PI * (end + i / 24 - 0.5), q = [];
+        q[x] = (end ? lo : hi) + r * Math.cos(t);
+        q[y] = mid + r * Math.sin(t);
+        ring.push(q);
+      }
+      ring.push(ring[0]); cuts.push([ring]);
+    }
+    [0, 1].forEach(function (axis) {
+      var u = axis + 1, v = 2 - axis;
+      var caps = arcs.filter(function (a) {
+        var turn = (a[5] - a[4] + 720) % 360;
+        return Math.abs(turn - 180) < 4 && a[3] > 0;
+      });
+      function facing(a, sign) {
+        var t = (a[4] + 90) * Math.PI / 180;
+        return sign * (axis ? Math.sin(t) : Math.cos(t)) > 0.995;
+      }
+      caps.filter(function (a) { return facing(a, 1); }).forEach(function (a) {
+        var r = a[3], tol = r * 0.14;
+        var b = caps.filter(function (c) {
+          return c[0] === a[0] && facing(c, -1) && Math.abs(c[3] - r) < tol &&
+            Math.abs(c[v] - a[v]) < tol && c[u] - a[u] > 2*r && c[u] - a[u] < 25*r;
+        }).sort(function (c,d) { return c[u] - d[u]; })[0];
+        if (!b) return;
+        var mid = (a[v] + b[v]) / 2;
+        function rail(sign) {
+          var side = mid + sign * r;
+          if (holes.filter(function (h) {
+            return h[2] < r && Math.abs(h[v-1] - side) < tol && h[u-1] > a[u] && h[u-1] < b[u];
+          }).length < 3) return;
+          return guides.find(function (s) {
+            return Math.abs(s[v] - side) < tol && Math.abs(s[v+2] - side) < tol &&
+              Math.min(s[u],s[u+2]) <= a[u] + tol && Math.max(s[u],s[u+2]) >= b[u] - tol;
+          });
+        }
+        var left = rail(-1), right = rail(1);
+        if (!left || !right || left[0] !== right[0]) return;
+        var low = Math.max(Math.min(left[u],left[u+2]), Math.min(right[u],right[u+2]));
+        var high = Math.min(Math.max(left[u],left[u+2]), Math.max(right[u],right[u+2]));
+        // Opposite caps at a panel edge form a semicircular notch.
+        slot(axis, mid, r, low < a[u]-tol ? low : a[u], a[u]);
+        slot(axis, mid, r, b[u], high > b[u]+tol ? high : b[u]);
+      });
+    });
+    return cuts;
+  }
   function parsePcbDoc(u8) {
     var P = typeof PCBDOC !== 'undefined' ? PCBDOC : require('./pcbdoc.js');
     var r = P.parse(u8);
     var ol = r.board ? asciiOutline(r.board) : null;
     var paths = (r.regions || []).map(vertexLoop).filter(Boolean);
-    return { cutPaths: paths, parts: r.parts, outline: ol, info: r.info, holes: r.holes, cutouts: findCutouts(ol, r.edgeArcs || [], r.edgeSegs || [], r.parts, r.holes, paths) };
+    var circles = findCutouts(ol, r.edgeArcs || [], r.edgeSegs || [], r.parts, r.holes, paths);
+    var panel = null;
+    if (ol) {
+      var routes = panelRouts(r.edgeArcs, r.guides || [], r.holes, r.parts);
+      if (routes.length || paths.length) {
+        // Clip at the outside edge and merge intersecting slots before triangulation.
+        var clip = typeof polygonClipping !== 'undefined' ? polygonClipping : require('./vendor/polygon-clipping.js');
+        try {
+          var result = clip.difference.apply(null, [[ol]].concat(paths.map(function (p) { return [p]; }), routes));
+          if (result.length === 1) {
+            if (routes.length) panel = { outline: result[0][0], paths: result[0].slice(1) };
+            else { ol = result[0][0]; paths = result[0].slice(1); }
+          }
+        } catch (e) { /* Keep native outlines if optional guides are malformed. */ }
+      }
+    }
+    return { panel: panel, cutPaths: paths, parts: r.parts, outline: ol, info: r.info, holes: r.holes, cutouts: circles };
   }
 
   /* ---------- writers ---------- */

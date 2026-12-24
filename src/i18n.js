@@ -8,6 +8,7 @@ var I18N = (function () {
     'Нажатие на площадку: цепь ⟷ компонент': 'Tap on a pad: net ⟷ component', '3D-модели компонентов (STEP)': 'Component 3D models (STEP)',
     'Нижняя сторона (зеркально)': 'Bottom side (mirrored)', 'Верхняя сторона': 'Top side',
     '3D-вид платы': '3D board view', '2D-вид платы': '2D board view', '3D-просмотр платы': '3D board view', 'Шелкография в 3D': 'Silkscreen in 3D', 'Вид платы': 'Board view', '3D-вид': '3D view', '2D-вид': '2D view', 'Перспектива': 'Perspective', 'Закрыть 3D (Esc)': 'Close 3D (Esc)', 'Закрыть 3D': 'Close 3D', 'Загрузка 3D…': 'Loading 3D…', '3D-модели:': '3D models:', 'Не удалось открыть 3D': 'Could not open 3D',
+    'Размер панелей': 'Pane size', 'Перетащите границу. Двойной щелчок — поровну': 'Drag to resize. Double-click for equal sizes',
     'Проекты': 'Projects', 'Добавить файл': 'Add file', 'Один проект': 'Single view', 'Слева и справа': 'Side by side', 'Сверху и снизу': 'Stacked',
     'Перетащите к краю для разделения': 'Drag to an edge to split', 'Прорези': 'Slots', 'Восстановить прорези по перфорации': 'Infer slots from perforations',
     'Открыть файлы': 'Open files', 'Открыть файл': 'Open file', 'Открыть': 'Open', 'Сторона платы': 'Board side',
@@ -18,7 +19,7 @@ var I18N = (function () {
     'Панели: поиск, BOM, настройки': 'Panels: search, BOM, settings', 'Панели': 'Panels', 'Скрыть панель': 'Hide panel', 'Инспектор': 'Inspector', 'Плата': 'Board',
     'Ширина левой панели': 'Left panel width', 'Ширина правой панели': 'Right panel width', 'Потяните, чтобы изменить ширину. Двойной клик — по умолчанию': 'Drag to resize. Double-click to reset',
     'BOM и настройки': 'BOM and settings', 'Поиск по деталям, цепям и номиналам': 'Search parts, nets and values', 'Результаты': 'Results',
-    'Детали': 'Parts', 'Цепи': 'Nets', 'Поиск': 'Search', 'Копировать CSV': 'Copy CSV', 'Фильтр: 100n, 0402, LM…': 'Filter: 100n, 0402, LM…', 'Фильтр BOM': 'BOM filter',
+    'Детали': 'Parts', 'Цепи': 'Nets', 'Поиск': 'Search', 'Поиск и описание': 'Search and description', 'Копировать CSV': 'Copy CSV', 'Фильтр: 100n, 0402, LM…': 'Filter: 100n, 0402, LM…', 'Фильтр BOM': 'BOM filter',
     'Номинал': 'Value', 'Корпус': 'Package', 'Шт': 'Qty', 'Обозначения': 'Designators', 'Описание': 'Description',
     'поз.': 'items', 'шт.': 'pcs', 'позиций': 'items', 'Файл не открыт': 'No file open',
     // ---- empty field, drop, errors

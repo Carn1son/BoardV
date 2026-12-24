@@ -20,6 +20,19 @@ def drag(page, index, x, y, expected):
     page.mouse.up()
     expect(page.locator('#dockHint')).to_be_hidden()
 
+def resize_split(page, dx, dy):
+    divider = page.locator('#divider')
+    r = divider.bounding_box()
+    x, y = r['x'] + r['width']/2, r['y'] + r['height']/2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x+dx, y+dy, steps=8)
+    page.mouse.up()
+    moved = divider.bounding_box()
+    assert abs(moved['x']-r['x']-dx)<2 and abs(moved['y']-r['y']-dy)<2, (r,moved)
+    divider.dblclick()
+    expect(divider).to_have_attribute('aria-valuenow','50')
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM'))
     page = browser.new_page(viewport={'width':1400,'height':850}, locale='ru-RU')
@@ -53,14 +66,41 @@ with sync_playwright() as pw:
     upload(page, 'B.pcb')
     expect(page.frame_locator('iframe').locator('#list')).to_contain_text('C129A')
     drag(page,0,35,420,(0,38,700,812))
+    child = page.frame_locator('iframe')
+    for key in ('#open','#uiBtn','#setBtn'):
+        expect(page.locator('#projects '+key)).to_be_visible()
+        expect(child.locator(key)).to_be_hidden()
+    for pane in (page,child):
+        pane.locator('#inspect').click()
+        pane.locator('#bomToggle').click()
+        for selector in ('.side','#stage','.rpanel'):
+            expect(pane.locator(selector)).to_be_visible()
+        pane.locator('#inspect').click()
+        expect(pane.locator('.rpanel')).to_be_visible()
+        pane.locator('#inspect').click()
+        expect(pane.locator('.rpanel')).to_be_visible()
+    resize_split(page,-230,0)
+    page.locator('#uiBtn').click()
+    theme = page.locator('html').get_attribute('data-ui')
+    expect(child.locator('html')).to_have_attribute('data-ui',theme)
+    page.locator('#setBtn').click()
+    expect(page.locator('#paneSet')).to_be_visible()
+    page.locator('#setBody [data-color="board"]').evaluate('''el => {
+        el.value='#123456'; el.dispatchEvent(new Event('input',{bubbles:true}));
+    }''')
+    for pane in (page,child):
+        assert pane.locator('html').evaluate("el => el.style.getPropertyValue('--board')") == '#123456'
+    page.locator('#setClose').click()
     drag(page,0,1380,420,(700,38,700,812))
     drag(page,1,700,800,(0,444,1400,406))
+    resize_split(page,0,100)
     drag(page,1,700,100,(0,38,1400,406))
     page.locator('#joinViews').click()
     page.locator('.project button:first-child').first.click()
     expect(page.locator('#q')).to_have_value('129')
     page.locator('.project button:last-child').first.click()
-    expect(page.frame_locator('iframe').locator('#open.add')).to_be_visible()
+    expect(child.locator('#open')).to_be_hidden()
+    expect(page.locator('#projects #open.add')).to_be_visible()
     page.locator('.project button:last-child').last.click()
     expect(page.locator('#open.primary')).to_be_visible()
     expect(page.locator('#projects')).to_be_hidden()

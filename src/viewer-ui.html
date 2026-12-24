@@ -500,8 +500,6 @@ button:focus:not(:focus-visible), select:focus:not(:focus-visible), summary:focu
 #projects>.dock { font-size:19px; line-height:18px; padding:3px 6px }
 #desk { display:grid; width:100%; height:100%; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); position:relative }
 #projects:not([hidden]) + #desk { height:calc(100% - 38px) }
-#desk[data-axis=x] { grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px; background:var(--line) }
-#desk[data-axis=y] { grid-template-rows:repeat(2,minmax(0,1fr)); gap:3px; background:var(--line) }
 #desk>.app,#desk>iframe { width:100%; height:100%; min-width:0; min-height:0; border:none; box-sizing:border-box; background:var(--bg) }
 #dockHint { position:absolute; z-index:99; pointer-events:none; border:2px solid var(--accent); background:color-mix(in srgb,var(--accent) 18%,transparent); box-sizing:border-box; border-radius:6px }
 #cv:focus { outline:none }
@@ -513,13 +511,39 @@ html.paired .top { gap:4px; padding:5px 8px }
 html.paired .btn { padding-inline:7px }
 html.paired .sideseg button { padding-inline:6px }
 html.paired .brand,html.paired #fileName { display:none }
-html.paired:not(.mobile) .main { position:relative; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) }
-html.paired:not(.mobile) .main .stage { grid-area:1/1; height:auto }
+#desk[data-axis] { background:var(--line); --first:50% }
+#desk[data-axis=x] { grid-template-columns:minmax(0,calc(var(--first) - 4px)) 8px minmax(0,1fr) }
+#desk[data-axis=y] { grid-template-rows:minmax(0,calc(var(--first) - 4px)) 8px minmax(0,1fr) }
+#divider { order:1; touch-action:none; cursor:col-resize; position:relative; outline-offset:-2px; z-index:4 }
+#divider::after { content:""; position:absolute; inset:50% auto auto 50%; width:3px; height:36px; border-radius:3px; transform:translate(-50%,-50%); background:var(--muted) }
+#desk[data-axis=y] #divider { cursor:row-resize }
+#desk[data-axis=y] #divider::after { width:36px; height:3px }
+#divider:is(:hover,:focus-visible,.held) { background:var(--accent) }
+#divider:is(:hover,:focus-visible,.held)::after { background:var(--accent-fg) }
+#desk.resizing > :is(.app,iframe) { pointer-events:none; user-select:none }
+#projects > :is(.btn,.iconbtn) { flex:none; height:30px }
+#projects #uiBtn { margin-left:0 }
+#projects #setBtn[aria-pressed=true],#inspect[aria-pressed=true] { color:var(--accent) }
+html.pane :is(#open,#uiBtn,#setBtn,#shareBtn,#partScan,.brand),html.has-projects .top .brand { display:none!important }
+body > #paneSet { position:fixed; inset:38px 0 0 auto; width:min(460px,100%); z-index:12; background:var(--panel); border-left:1px solid var(--line); box-shadow:-8px 8px 32px #0004 }
+html.paired:not(.mobile) .main { --info:0px; --bom:0px; grid-template-columns:var(--info) minmax(0,1fr) var(--bom); grid-template-rows:minmax(0,1fr); container-type:size }
+html.paired:not(.mobile) .main.inspect { --info:min(var(--lw),31%) }
+html.paired:not(.mobile) .main:not(.nobom) { --bom:min(var(--rw),34%) }
+html.paired:not(.mobile) .main .stage { grid-area:1/2; height:auto }
 html.paired:not(.mobile) .main .split { display:none }
-html.paired:not(.mobile) .main :is(.side,.rpanel) { position:absolute; top:0; bottom:0; width:min(380px,90%); z-index:3; background:var(--panel) }
-html.paired:not(.mobile) .main .rpanel { right:0 }
-html.paired:not(.mobile) .main .side { left:0; display:none }
+html.paired:not(.mobile) .main .side { grid-area:1/1; display:none; overflow:hidden }
 html.paired:not(.mobile) .main.inspect .side { display:grid }
+html.paired:not(.mobile) .main .rpanel { grid-area:1/3; overflow:hidden }
+html.paired:not(.mobile) .main .sethead { flex-wrap:wrap; gap:4px }
+html.paired:not(.mobile) .main .kv { overflow-wrap:anywhere }
+html.paired:not(.mobile) .main .bomwrap { max-height:none }
+@container (max-width:560px) {
+  html.paired:not(.mobile) .main .stage { grid-area:1/1/2/-1; margin-bottom:0 }
+  html.paired:not(.mobile) .main.inspect .stage,html.paired:not(.mobile) .main:not(.nobom) .stage { margin-bottom:45cqh }
+  html.paired:not(.mobile) .main :is(.side,.rpanel) { grid-area:1/1/2/-1; height:45%; align-self:end; background:var(--panel) }
+  html.paired:not(.mobile) .main.inspect:not(.nobom) .side { margin-right:50% }
+  html.paired:not(.mobile) .main.inspect:not(.nobom) .rpanel { margin-left:50% }
+}
 html.paired:not(.mobile) #inspect { display:inline-flex }
 #inspect { display:none }
 html.paired body { overflow:hidden }
@@ -537,13 +561,13 @@ html.paired .top>* { flex-shrink:0 }
   <button class="dock" id="splitY" title="Сверху и снизу" aria-label="Сверху и снизу" style="transform:rotate(90deg)">◫</button>
   <button class="dock" id="joinViews" title="Один проект" aria-label="Один проект">□</button>
 </div>
-<div id="desk"><div id="dockHint" hidden></div>
+<div id="desk"><div id="divider" role="separator" tabindex="0" aria-label="Размер панелей" title="Перетащите границу. Двойной щелчок — поровну" hidden></div><div id="dockHint" hidden></div>
 <div class="app">
   <div class="top">
     <div class="brand"><i class="logo" aria-hidden="true"></i>BoardV</div>
     <button class="btn mbtn" id="mmenu" type="button" aria-expanded="false" aria-label="Поиск и BOM"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:19px;height:19px"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg></button>
     <button class="btn primary" id="open" type="button">Открыть файлы</button>
-    <button class="btn" id="inspect" title="Поиск">⌕</button>
+    <button class="btn" id="inspect" title="Поиск и описание" aria-label="Поиск и описание">⌕</button>
     <button class="btn" id="routs" aria-pressed="false" title="Восстановить прорези по перфорации" hidden>Прорези</button>
     <input type="file" id="file" multiple hidden>
     <button class="btn" id="bomToggle" type="button" aria-pressed="true" title="Показать или скрыть BOM справа">BOM</button>
@@ -683,6 +707,7 @@ html.paired .top>* { flex-shrink:0 }
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var embedded = !!(window.frameElement && window.frameElement.dataset.boardPane);
+  if (embedded) document.documentElement.classList.add('pane');
   // Snapshot before any board data, menus or user text are inserted.
   var paneHTML = embedded ? '' : '<!doctype html>' + document.documentElement.outerHTML;
   // Phone mode only on phones: mobile browser UA, or a touch-only device with a small screen. Window width alone never switches it.
@@ -698,18 +723,19 @@ html.paired .top>* { flex-shrink:0 }
     LANG = l === 'en' ? 'en' : 'ru';
     I18N.set(LANG);
     if ($('langSel')) { $('langSel').value = LANG; xselSync(); }
-    fileButton(!!M);
+    fileButton(!!M || (!embedded && workspace && !!workspace.current()));
   }
   var UI = 'dark'; try { UI = localStorage.getItem('bvr-ui') === 'light' ? 'light' : 'dark'; } catch (e) {}
   var ICON_MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a.6.6 0 0 0-.8-.7A9.6 9.6 0 1 0 21.2 15.4a.6.6 0 0 0-.7-.8z"/></svg>';
   var ICON_SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.6" fill="currentColor"/><g stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 1.8v2.4M12 19.8v2.4M1.8 12h2.4M19.8 12h2.4M4.8 4.8l1.7 1.7M17.5 17.5l1.7 1.7M4.8 19.2l1.7-1.7M17.5 6.5l1.7-1.7"/></g></svg>';
-  function setUi(m) {
+  function setUi(m,local) {
     UI = m === 'light' ? 'light' : 'dark'; document.documentElement.dataset.ui = UI;
     var b = $('uiBtn'); b.innerHTML = UI === 'dark' ? ICON_SUN : ICON_MOON; // the icon shows where a click takes you
     b.title = UI === 'dark' ? 'Сейчас Ночь. Нажмите, чтобы включить День' : 'Сейчас День. Нажмите, чтобы включить Ночь';
     b.setAttribute('aria-label', b.title);
     try { localStorage.setItem('bvr-ui', UI); } catch (e) {}
     if (typeof CFG !== 'undefined' && CFG) { applyCfg(false); if (SETOPEN) buildSettings(); }
+    if (!local && workspace) workspace.preferences(viewer,CFG,UI);
   }
   setUi(UI);
   $('uiBtn').onclick = function () { setUi(UI === 'dark' ? 'light' : 'dark'); };
@@ -838,6 +864,7 @@ html.paired .top>* { flex-shrink:0 }
     if (M && bomIndex && renderedBySide !== FX.bomBySide) renderList();
     ruleCache = null; readColors(); if (typeof req === 'function') req();
     if (typeof vswSync === 'function') { if (!FX.enable3d) close3d(); else { vswSync(); if (V3) { if (V3.models !== (FX.step3d !== false)) { V3.close(); V3 = null; open3d(); } else V3.setBg(C.canvas); } } } // the 3D view follows the theme at once // 3D can be switched off completely
+    if (save && workspace) workspace.preferences(viewer,CFG,UI);
     if (save) { CFG.savedAt = new Date().toISOString(); try { localStorage.setItem('bvr-config', JSON.stringify(CFG)); } catch (e) {} }
   }
   function themeFx(themefx, cur) { // a theme sets the look; control options are kept
@@ -947,6 +974,7 @@ html.paired .top>* { flex-shrink:0 }
     $('routs').hidden = !model.panel; $('routs').setAttribute('aria-pressed','false');
     M = model; src = info; PART_OK = {}; setShared(!!info.shared); if (typeof LINK !== 'undefined' && LINK && !LINK.scan) dropLink();
     S.part = S.net = S.group = null; hover = null; $('tip').hidden = true; $('toast').hidden = true;
+    if (model.panel) $('routs').click();
     refreshAll(true);
   }
   var flashT = 0;
@@ -975,10 +1003,13 @@ html.paired .top>* { flex-shrink:0 }
     if (V.side === 'bottom') u = -u;
     return [u + c[0], v + c[1]];
   }
+  function fitScale(w,h) {
+    var bw = V.rot % 2 ? M.h : M.w, bh = V.rot % 2 ? M.w : M.h, m = 28;
+    return Math.max(0.0005, Math.min((w - 2 * m) / bw, (h - 2 * m) / bh));
+  }
   function fit() {
     if (!M || !W) return;
-    var bw = V.rot % 2 ? M.h : M.w, bh = V.rot % 2 ? M.w : M.h, m = 28;
-    V.k = Math.max(0.0005, Math.min((W - 2 * m) / bw, (H - 2 * m) / bh)); V.cx = W / 2; V.cy = H / 2;
+    V.k = fitScale(W,H); V.cx = W / 2; V.cy = H / 2;
   }
   function visible(p) { return V.side === 'both' || (V.side === 'bottom') === !!p.bottom; }
   function partRect(p) { // screen rect
@@ -1733,16 +1764,18 @@ html.paired .top>* { flex-shrink:0 }
   // "drop a file" box, with a board a usable canvas. Stored widths stay as the user set them; only what is shown is clamped.
   var LMIN = 220, RMIN = 240;
   function applyLayout(save, active) {
-    var right = !!(LAY.bom || SETOPEN), avail = window.innerWidth - 12 - (M ? 280 : 640);
+    var localSettings = SETOPEN && $('paneSet').parentElement !== document.body;
+    var right = !!(LAY.bom || localSettings), avail = window.innerWidth - 12 - (M ? 280 : 640);
     LAY.lw = Math.max(LMIN, Math.round(LAY.lw)); LAY.rw = Math.max(RMIN, Math.round(LAY.rw));
     if (active === 'lw') LAY.lw = Math.max(LMIN, Math.min(LAY.lw, avail - (right ? LAY.rw : 0)));   // the dragged edge stops at the limit
     if (active === 'rw') LAY.rw = Math.max(RMIN, Math.min(LAY.rw, avail - LAY.lw));
     var lw = LAY.lw, rw = right ? LAY.rw : 0;
     if (lw + rw > avail) { if (right) rw = Math.max(RMIN, avail - lw); if (lw + rw > avail) lw = Math.max(LMIN, avail - rw); } // small window: shrink right panel first
     main.style.setProperty('--lw', lw + 'px'); main.style.setProperty('--rw', (right ? rw : LAY.rw) + 'px');
-    main.classList.toggle('nobom', !LAY.bom && !SETOPEN);
-    $('bomToggle').setAttribute('aria-pressed', String(!!LAY.bom && !SETOPEN)); $('setBtn').setAttribute('aria-pressed', String(SETOPEN));
-    $('paneBom').hidden = SETOPEN; $('paneSet').hidden = !SETOPEN;
+    main.classList.toggle('nobom', !right);
+    $('inspect').setAttribute('aria-pressed',String(main.classList.contains('inspect')));
+    $('bomToggle').setAttribute('aria-pressed', String(!!LAY.bom && !localSettings)); $('setBtn').setAttribute('aria-pressed', String(SETOPEN));
+    $('paneBom').hidden = localSettings; $('paneSet').hidden = !SETOPEN;
     if (SETOPEN && !$('setBody').firstChild) buildSettings();
     if (save && !document.documentElement.classList.contains('paired')) try { localStorage.setItem('bvr-layout', JSON.stringify(LAY)); } catch (e) {}
   }
@@ -1759,10 +1792,10 @@ html.paired .top>* { flex-shrink:0 }
   }
   splitter($('splitL'), 'lw', 1); splitter($('splitR'), 'rw', -1);
   function setSettings(open) { SETOPEN = !!open; KEYCAP = null; if (SETOPEN) { GROUPS_OPEN = {}; buildSettings(); } applyLayout(false); } // closing brings the BOM back exactly as it was
-  $('bomToggle').onclick = function () { main.classList.remove('inspect'); if (SETOPEN) { SETOPEN = false; LAY.bom = true; } else LAY.bom = !LAY.bom; applyLayout(true); };
-  $('setBtn').onclick = function () { main.classList.remove('inspect'); if (IS_PHONE) { MSET = !MSET; sheetApply(); return; } setSettings(!SETOPEN); };
+  $('bomToggle').onclick = function () { LAY.bom = !LAY.bom; applyLayout(true); };
+  $('setBtn').onclick = function () { if (IS_PHONE) { MSET = !MSET; sheetApply(); return; } setSettings(!SETOPEN); };
   $('setClose').onclick = function () { if (IS_PHONE) { MSET = false; sheetApply(); return; } setSettings(false); $('setBtn').focus(); };
-  $('closeProj').onclick = closeProject;
+  $('closeProj').onclick = function () { setSettings(false); workspace.closeActive(); };
   $('bomClose').onclick = function () { LAY.bom = false; applyLayout(true); $('bomToggle').focus(); };
   window.addEventListener('resize', function () { applyLayout(false); });
   applyLayout(false);
@@ -1986,7 +2019,7 @@ html.paired .top>* { flex-shrink:0 }
   /* ---------- board on a phone: the PC shows a one-time QR, the phone gets an encrypted, view-only copy ----------
      The QR carries the address and a fresh AES key; the key never travels over the network. The PC asks before it
      sends anything, sends once, then closes. The phone keeps the board in memory only (no export, no screenshots). */
-  var HAS_SHARE = !!(window.bvDesktop && window.bvDesktop.share);
+  var HAS_SHARE = !embedded && !!(window.bvDesktop && window.bvDesktop.share);
   var CAN_SCAN = APP_MODE === 'android' && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.crypto && crypto.subtle);
   function b64u(u8) { var s = ''; for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function unb64u(t) { var s = atob(t.replace(/-/g, '+').replace(/_/g, '/')); var u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
@@ -1998,8 +2031,12 @@ html.paired .top>* { flex-shrink:0 }
   var SECRET = false, verTaps = [];
   var ICO_PAIR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><span>Pair</span>';
   var ICO_FROMPC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4.5A1.5 1.5 0 0 1 4.5 3H7M17 3h2.5A1.5 1.5 0 0 1 21 4.5V7M21 17v2.5a1.5 1.5 0 0 1-1.5 1.5H17M7 21H4.5A1.5 1.5 0 0 1 3 19.5V17"/><rect x="7" y="7.5" width="10" height="6.5" rx="1"/><path d="M10 17h4M12 14v3"/></svg><span>Pair</span>';
+  function shareBoard() {
+    var pane = workspace && workspace.current();
+    return pane && pane.board();
+  }
   function updSecret() {
-    var b = $('secretBtn'), can = IS_PHONE ? CAN_SCAN : (HAS_SHARE && !!M);
+    var b = $('secretBtn'), can = IS_PHONE ? CAN_SCAN : (HAS_SHARE && !!shareBoard());
     b.hidden = !(SECRET && can);
     b.innerHTML = IS_PHONE ? ICO_FROMPC : ICO_PAIR;
     b.title = IS_PHONE ? 'Открыть плату с компьютера' : 'Передать плату на телефон';
@@ -2012,7 +2049,7 @@ html.paired .top>* { flex-shrink:0 }
     if (IS_PHONE) { openSheet(null); openScanner('board'); return; }
     setSettings(false); if (LINKED) { $('shareDlg').hidden = false; return; } startShare('board');
   };
-  function updShareBtn() { $('shareBtn').hidden = !(HAS_SHARE && M && !src.shared); $('shareBtn').title = LINKED ? $('shareBtn').title : 'Подключить телефон-сканер'; if (typeof updSecret === 'function') updSecret(); }
+  function updShareBtn() { $('shareBtn').hidden = !(HAS_SHARE && shareBoard()); $('shareBtn').title = LINKED ? $('shareBtn').title : 'Подключить телефон-сканер'; if (typeof updSecret === 'function') updSecret(); }
   var shareReq = null;
   function shareStatus(t, ask) { $('shareSt').textContent = t; $('shareAsk').hidden = !ask; }
   function shareMode(mode, text) { // 'wait': QR and how to connect; 'linked': green; 'gone': red with "connect again"
@@ -2026,10 +2063,10 @@ html.paired .top>* { flex-shrink:0 }
   }
   var SHARE_KIND = 'scan';
   function startShare(kind) { // 'scan': the phone becomes a scanner for this BOM; 'board': the phone gets a view-only copy (hidden Pair)
-    if (!M) return;
+    var board = shareBoard(); if (!board) return;
     SHARE_KIND = kind === 'board' ? 'board' : 'scan';
     var key = crypto.getRandomValues(new Uint8Array(32)), iv = crypto.getRandomValues(new Uint8Array(12));
-    var raw = new TextEncoder().encode(SHARE_KIND === 'board' ? BV.writeJson(M, src.files.join(' + ')) : JSON.stringify({ bvScan: 1, title: src.files.join(' + ') }));
+    var raw = new TextEncoder().encode(SHARE_KIND === 'board' ? BV.writeJson(board.model, board.name) : JSON.stringify({ bvScan: 1, title: board.name }));
     $('shareTtl').textContent = SHARE_KIND === 'board' ? 'Передать плату на телефон' : 'Подключить телефон-сканер';
     $('shareHow').textContent = SHARE_KIND === 'board' ? 'На телефоне в BoardV нажмите Pair внизу настроек и наведите камеру на код. Телефон и компьютер должны быть в одной Wi-Fi сети.' : 'На телефоне в BoardV нажмите значок сканера справа сверху и наведите камеру на код. Телефон и компьютер должны быть в одной Wi-Fi сети.';
     $('shareDlg').hidden = false; $('shareQr').innerHTML = ''; $('shareAddr').textContent = ''; shareMode('wait', 'Подготовка…');
@@ -2064,16 +2101,20 @@ html.paired .top>* { flex-shrink:0 }
     crypto.subtle.importKey('raw', shareKey, 'AES-GCM', false, ['decrypt'])
       .then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, k, b.subarray(12)); })
       .then(function (plain) {
-        var m = JSON.parse(new TextDecoder().decode(plain)); if (!m || !M) return;
-        if (typeof m.op === 'string' && typeof m.key === 'string' && bomByKey[m.key]) { setMark(m.key, m.op); flash('Телефон: ' + (m.op === 'unmark' ? 'отметка снята — ' : 'подтверждено — ') + (bomByKey[m.key].value || '—')); return; }
-        if (typeof m.text !== 'string') return;
-        var r = matchPart(m.text); if (!r) return;
-        markScanned(r);
-        var gg = r.best ? r.best.g : r.near ? r.near.g : null;
-        replyPhone(rid, gg ? { s: r.best ? 'ok' : 'part', v: gg.value, f: gg.footprint, n: gg.parts.length, refs: gg.parts.slice(0, 12).map(function (p) { return p.ref; }), warn: r.near ? r.near.warn : [] } : { s: 'none' });
-        if (r.best) flash('Телефон: ✓ ' + (r.best.g.value || '—') + (r.best.g.footprint ? ' · ' + r.best.g.footprint : '') + ' — ' + scannedPn(r));
-        else flash('Телефон: ' + scannedPn(r) + (r.near ? ' — номинал совпадает, но ' + r.near.warn.join(', ') : ' — нет в BOM'));
+        var pane = workspace.current();
+        if (pane && pane.board()) pane.scan(JSON.parse(new TextDecoder().decode(plain)),rid,replyPhone);
       }).catch(function () {});
+  }
+  function applyPhoneScan(m,rid,reply) {
+    if (!m || !M) return;
+    if (typeof m.op === 'string' && typeof m.key === 'string' && bomByKey[m.key]) { setMark(m.key, m.op); flash('Телефон: ' + (m.op === 'unmark' ? 'отметка снята — ' : 'подтверждено — ') + (bomByKey[m.key].value || '—')); return; }
+    if (typeof m.text !== 'string') return;
+    var r = matchPart(m.text); if (!r) return;
+    markScanned(r);
+    var gg = r.best ? r.best.g : r.near ? r.near.g : null;
+    reply(rid, gg ? { s: r.best ? 'ok' : 'part', v: gg.value, f: gg.footprint, n: gg.parts.length, refs: gg.parts.slice(0, 12).map(function (p) { return p.ref; }), warn: r.near ? r.near.warn : [] } : { s: 'none' });
+    if (r.best) flash('Телефон: ✓ ' + (r.best.g.value || '—') + (r.best.g.footprint ? ' · ' + r.best.g.footprint : '') + ' — ' + scannedPn(r));
+    else flash('Телефон: ' + scannedPn(r) + (r.near ? ' — номинал совпадает, но ' + r.near.warn.join(', ') : ' — нет в BOM'));
   }
   if (HAS_SHARE) window.bvDesktop.share.on(function (m) {
     if (m.type === 'request') { shareReq = m.data.id; shareStatus('Телефон ' + m.data.ip + (SHARE_KIND === 'board' ? ' просит доступ к плате' : ' просит подключиться как сканер'), true); }
@@ -2599,7 +2640,12 @@ html.paired .top>* { flex-shrink:0 }
   function resize() {
     var r = $('stage').getBoundingClientRect(); if (!r.width || !r.height) return; dpr = wantDpr();
     var first = !W, w0 = W, h0 = H; W = Math.max(1, r.width); H = Math.max(1, r.height);
-    if (!first && (W !== w0 || H !== h0)) { if (M && FX.autoFit) fit(); else { V.cx += (W - w0) / 2; V.cy += (H - h0) / 2; } }
+    if (!first && (W !== w0 || H !== h0)) {
+      var keepFit = M && document.documentElement.classList.contains('paired') &&
+        V.cx === w0/2 && V.cy === h0/2 && V.k === fitScale(w0,h0);
+      if (M && (FX.autoFit || keepFit)) fit();
+      else { V.cx += (W - w0) / 2; V.cy += (H - h0) / 2; }
+    }
     var pw = Math.round(W * dpr), ph = Math.round(H * dpr);
     if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; draw(); }
     if (first) fit(); req();
@@ -2687,7 +2733,7 @@ html.paired .top>* { flex-shrink:0 }
     else if (a === 'zoomIn') zoomAt(W / 2, H / 2, 1.4);
     else if (a === 'zoomOut') zoomAt(W / 2, H / 2, 1 / 1.4);
     else if (a === 'bom') $('bomToggle').click();
-    else if (a === 'settings') setSettings(!SETOPEN);
+    else if (a === 'settings') workspace.settings();
     else if (a === 'ui') setUi(UI === 'dark' ? 'light' : 'dark');
     else if (a === 'values' || a === 'pinNums') { var k = a === 'values' ? 'showValues' : 'showPinNums'; CFG.fx[k] = !CFG.fx[k]; applyCfg(true); if (SETOPEN) buildSettings(); flash((a === 'values' ? 'Номиналы ' : 'Номера пинов ') + (CFG.fx[k] ? 'показаны' : 'скрыты')); }
     else if (a === 'open') $('file').click();
@@ -2722,7 +2768,7 @@ html.paired .top>* { flex-shrink:0 }
   $('open').onclick = function () { $('file').click(); };
   $('empty').onclick = function () { $('file').click(); };
   $('empty').onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('file').click(); } };
-  $('file').onchange = function () { if (this.files.length) loadFiles(this.files); this.value = ''; };
+  $('file').onchange = function () { if (this.files.length) (embedded ? loadFiles : workspace.receive)(this.files); this.value = ''; };
   var depth = 0;
   function hasFiles(e) { var t = e.dataTransfer && e.dataTransfer.types; return !!t && Array.prototype.indexOf.call(t, 'Files') >= 0; }
   window.addEventListener('dragenter', function (e) { if (!hasFiles(e)) return; e.preventDefault(); depth++; $('mask').hidden = false; });
@@ -2733,7 +2779,7 @@ html.paired .top>* { flex-shrink:0 }
   function clearBoard() { // back to the empty field, on the PC and on the phone
     if (!M) return;
     close3d(); if (window.BV3D) BV3D.reset(); // the 3D view and its memory go with the board
-    if (HAS_SHARE && (LINKED || !$('shareDlg').hidden)) stopShare();
+
     if (LINK && !LINK.scan) dropLink();
     fileButton(false); $('routs').hidden = true; closeTab = activatePane = null;
     M = null; src = { files: [], valuesFrom: '', pinNames: true }; PART_OK = {}; netIndex = null; bomIndex = null; bomByKey = {};
@@ -2788,6 +2834,7 @@ html.paired .top>* { flex-shrink:0 }
 
   // Android back button / swipe: close the topmost thing inside BoardV; false = nothing open, the app may close
   window.bvBack = function () {
+    if (!embedded && MSET) { openSheet(null); return true; }
     if (!embedded && workspace && workspace.child()) return workspace.child().bvBack();
     if (!$('v3d').hidden) { close3d(); return true; }
     if (!$('cpick').hidden) { $('cpCancel').click(); return true; }
@@ -2831,10 +2878,74 @@ html.paired .top>* { flex-shrink:0 }
   function createWorkspace() {
     var desk = $('desk'), strip = $('projects'), tabs = $('projectTabs'), hint = $('dockHint');
     var docs = [], active = null, visible = [], axis = '', gesture = null, nextId = 0;
+    // The host owns app commands, settings and the single desktop phone session.
+    var globalIds = ['open','shareBtn','partScan','uiBtn','setBtn','paneSet'];
+    var home = globalIds.map(function (id) {
+      var anchor = document.createComment(id);
+      $(id).before(anchor);
+      return anchor;
+    });
+    function commands(open) {
+      if (open !== document.documentElement.classList.contains('has-projects')) {
+        document.documentElement.classList.toggle('has-projects', open);
+        if (open) {
+          strip.prepend($('open'));
+          strip.append($('shareBtn'),$('partScan'),$('uiBtn'),$('setBtn'));
+          document.body.append($('paneSet'));
+        } else {
+          globalIds.forEach(function (id,i) { home[i].after($(id)); });
+          setSettings(false);
+        }
+      }
+      fileButton(open);
+      $('closeProj').hidden = !open;
+    }
+    function current() { return active && active.api; }
+    function preferences(source, config, theme) {
+      var targets = [viewer].concat(docs.map(p => p.api).filter(api => api && api !== viewer));
+      targets.forEach(function (api) {
+        if (api !== source) api.configure(config,theme);
+      });
+    }
+    var divider = $('divider'), ratios = {x:50,y:50}, dragging = null;
+    function divide(value) {
+      if (!axis) return;
+      var size = axis === 'x' ? desk.clientWidth : desk.clientHeight;
+      var limit = Math.min(40, Math.max(12, 100 * (axis === 'x' ? 260 : 165) / Math.max(1,size)));
+      var pct = ratios[axis] = Math.max(limit, Math.min(100-limit,value));
+      desk.style.setProperty('--first',pct+'%');
+      divider.setAttribute('aria-orientation',axis === 'x' ? 'vertical' : 'horizontal');
+      divider.setAttribute('aria-valuenow',Math.round(pct));
+      divider.setAttribute('aria-valuemin',Math.round(limit));
+      divider.setAttribute('aria-valuemax',Math.round(100-limit));
+    }
+    divider.onpointerdown = function (e) {
+      if (e.button || !e.isPrimary) return;
+      e.preventDefault(); dragging = e.pointerId;
+      divider.setPointerCapture(dragging);
+      divider.classList.add('held'); desk.classList.add('resizing');
+    };
+    divider.onpointermove = function (e) {
+      if (dragging !== e.pointerId) return;
+      var box = desk.getBoundingClientRect();
+      divide(100 * (axis === 'x' ? (e.clientX-box.left)/box.width : (e.clientY-box.top)/box.height));
+    };
+    divider.onpointerup = divider.onpointercancel = divider.onlostpointercapture = function () {
+      dragging = null;
+      divider.classList.remove('held'); desk.classList.remove('resizing');
+    };
+    divider.ondblclick = function () { divide(50); };
+    divider.onkeydown = function (e) {
+      var delta = {ArrowLeft:-2,ArrowUp:-2,ArrowRight:2,ArrowDown:2}[e.key];
+      if (!delta && e.key !== 'Home' && e.key !== 'Enter') return;
+      e.preventDefault(); e.stopPropagation(); divide(delta ? ratios[axis]+delta : 50);
+    };
+    window.addEventListener('resize',function () { if (visible.length === 2) divide(ratios[axis]); });
     function caption(p) {
       return p.name + (docs.some(function (q) { return q !== p && q.name === p.name; }) ? ' · ' + p.id : '');
     }
     function mark() {
+      updShareBtn();
       docs.forEach(function (p) {
         p.tab.classList.toggle('current', p === active);
         p.tab.classList.toggle('shown', visible.includes(p));
@@ -2843,6 +2954,9 @@ html.paired .top>* { flex-shrink:0 }
     }
     function render() {
       strip.hidden = !docs.length;
+      commands(!!docs.length);
+      divider.hidden = visible.length !== 2;
+      if (!divider.hidden) divide(ratios[axis]);
       if (visible.length === 2) desk.dataset.axis = axis;
       else desk.removeAttribute('data-axis');
       $('joinViews').hidden = visible.length !== 2;
@@ -2851,7 +2965,7 @@ html.paired .top>* { flex-shrink:0 }
       docs.forEach(function (p) {
         var index = visible.indexOf(p);
         p.node.hidden = index < 0;
-        p.node.style.order = index;
+        p.node.style.order = index * 2;
         p.tab.firstChild.textContent = caption(p);
         p.tab.firstChild.title = caption(p) + ' — ' + I18N.tr('Перетащите к краю для разделения');
         if (p.api && index < 0) p.api.hideTip();
@@ -2862,6 +2976,7 @@ html.paired .top>* { flex-shrink:0 }
       });
       if (!docs.length) viewer.layout(false);
       mark();
+      updShareBtn();
       if (active) active.tab.scrollIntoView({block:'nearest',inline:'nearest'});
     }
     function select(p) {
@@ -2887,6 +3002,7 @@ html.paired .top>* { flex-shrink:0 }
       visible = visible.filter(q => q !== p);
       if (active === p) active = visible[0] || docs[Math.min(i,docs.length-1)] || null;
       if (!visible.length && active) visible = [active];
+      if (HAS_SHARE && (!docs.length || SHARE_KIND === 'board') && (LINKED || !$('shareDlg').hidden)) stopShare();
       if (p.api) p.api.clear();
       if (p.node.tagName === 'IFRAME') p.node.remove();
       else viewer.layout(false);
@@ -2944,11 +3060,11 @@ html.paired .top>* { flex-shrink:0 }
       }
       function mount(api) {
         p.api = api;
-        if (api !== viewer) api.language(LANG);
+        if (api !== viewer) { api.language(LANG); api.configure(CFG,UI); }
         api.bind(function () { close(p); },function () {
           if (visible.includes(p) && active !== p) { active = p; mark(); }
         });
-        api.open(model,info);
+        api.open(model,info); updShareBtn();
         p.mode = visible.length === 2 && visible.includes(p) ? axis : '';
         api.layout(!!p.mode,true);
         if (active === p) api.focus();
@@ -2964,10 +3080,19 @@ html.paired .top>* { flex-shrink:0 }
       docs.forEach(function (p) { if (p.api && p.api !== viewer) p.api.language(value); });
       render();
     }
-    return {add:add, language:language, child:function () { return active && active.node.contentWindow; }, receive:function (list) { return (active && active.api || viewer).load(list); }};
+    return {add:add, language:language, preferences:preferences, current:current,
+      settings:function () { $('setBtn').click(); },
+      closeActive:function () { if (active) close(active); }, child:function () { return active && active.node.contentWindow; }, receive:function (list) { return (active && active.api || viewer).load(list); }};
   }
   var closeTab, activatePane, beforeSplit, pendingFit = false;
   var viewer = {
+    board:function () { return M && !src.shared ? { model:M, name:src.files.join(' + ') } : null; },
+    scan:applyPhoneScan,
+    configure:function (config,theme) {
+      CFG = JSON.parse(JSON.stringify(config));
+      if (UI !== theme) setUi(theme,true);
+      else { applyCfg(false); if (SETOPEN) buildSettings(); }
+    },
     load:loadFiles, open:setModel, clear:clearBoard, language:setLang,
     hideTip:function () { $('tip').hidden = true; },
     bind:function (close,activate) { closeTab = close; activatePane = activate; },
@@ -2995,7 +3120,7 @@ html.paired .top>* { flex-shrink:0 }
   if (embedded) window.boardViewer = viewer; else window.boardWorkspace = workspace;
   document.querySelector('.app').addEventListener('pointerdown',function () { if (activatePane) activatePane(); },true);
   $('inspect').onclick = function () {
-    main.classList.toggle('inspect'); LAY.bom = SETOPEN = false; applyLayout(false);
+    main.classList.toggle('inspect'); applyLayout(false);
   };
   function closeProject() { if (closeTab && M) closeTab(); }
 
